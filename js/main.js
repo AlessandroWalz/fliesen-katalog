@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.10';
+export const VERSION = '1.0.11';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -92,7 +92,33 @@ const marge = x => (x.vk / MWST - x.ek) / (x.vk / MWST);
 const H_ORDNUNG = ['Ariostea', 'Mirage', 'Gazzini', 'Keope'];
 const hRang = h => { const i = H_ORDNUNG.indexOf(h); return i < 0 ? 99 : i; };
 
+// Startseite ohne Filter: Hersteller → Serien → Fliesen
+let alleZeigen = false;
+const nurSel = (...k) => FAC.every(([x]) => k.includes(x) || !sel[x].size);
+const ohnePreis = () => !$('pmin').value && !$('pmax').value;
+const abPreis = ts => Math.min(...ts.map(t => best(t)?.vk ?? Infinity));
+function uebersicht() {
+  const q = $('q').value.trim();
+  if (q || !ohnePreis() || alleZeigen) return false;
+  if (nurSel() ) {
+    const hs = [...new Set(T.map(t => t.h))].sort((a, b) => hRang(a) - hRang(b) || a.localeCompare(b));
+    $('inhalt').innerHTML = `<h1>Hersteller</h1><div class="kacheln">${hs.map(h => { const ts = T.filter(t => t.h === h);
+      return `<button class="kachel" data-h="${esc(h)}"><b>${esc(h)}</b><span>${kurz(new Set(ts.map(t => t.s)).size)} Serien · ${kurz(ts.length)} Fliesen</span><span>ab ${eur(abPreis(ts))}/m²</span></button>`; }).join('')}</div>
+      <p class="m" style="margin-top:18px"><button class="knopf" id="alle">Alle Fliesen anzeigen</button></p>`;
+    return true;
+  }
+  if (nurSel('h') && sel.h.size === 1) {
+    const h = [...sel.h][0], ts = T.filter(t => t.h === h);
+    const ser = [...new Set(ts.map(t => t.s))].sort((a, b) => a.localeCompare(b, 'de'));
+    $('inhalt').innerHTML = `<p class="pfad"><button id="z-start">‹ Alle Hersteller</button></p><h1>${esc(h)}</h1><div class="kacheln">${ser.map(s => { const x = ts.filter(t => t.s === s);
+      return `<button class="kachel" data-s="${esc(s)}"><span class="punkte">${x.slice(0, 8).map(t => `<span class="punkt" style="${muster(t)}"></span>`).join('')}</span><b>${esc(s)}</b><span>${kurz(x.length)} ${x.length === 1 ? 'Farbe' : 'Farben'} · ab ${eur(abPreis(x))}/m²</span></button>`; }).join('')}</div>`;
+    return true;
+  }
+  return false;
+}
+
 function liste() {
+  if (uebersicht()) return;
   const r = T.filter(t => passt(t));
   const s = $('sort')?.value || 'name';
   r.sort((a, b) => hRang(a.h) - hRang(b.h) || a.h.localeCompare(b.h) || innen(a, b));
@@ -101,7 +127,8 @@ function liste() {
   const ak = FAC.flatMap(([k]) => [...sel[k]].map(v => `<button class="chip" data-k="${k}" data-v="${esc(v)}">${esc(v)} ✕</button>`));
   const hs = [...sel.h], q = $('q').value.trim();
   const titel = hs.length === 1 ? hs[0] : q ? 'Suche: ' + q : sel.art.size === 1 ? (sel.art.has('Fliese') ? 'Fliesen' : 'Terrassenplatten') : 'Alle Fliesen';
-  $('inhalt').innerHTML = `<h1>${esc(titel)}</h1><div class="aktiv-f">${ak.join('')}</div>
+  const pfad = sel.h.size === 1 && sel.s.size ? `<p class="pfad"><button id="z-start">‹ Alle Hersteller</button><button id="z-serien">‹ Serien von ${esc([...sel.h][0])}</button></p>` : alleZeigen && nurSel() && !q ? '<p class="pfad"><button id="z-start">‹ Hersteller</button></p>' : '';
+  $('inhalt').innerHTML = `${pfad}<h1>${esc(sel.h.size === 1 && sel.s.size === 1 && !q ? [...sel.s][0] : titel)}</h1><div class="aktiv-f">${ak.join('')}</div>
   <div class="leiste"><span>${r.length === 1 ? '1 Fliese' : kurz(r.length) + ' Fliesen'}</span><span style="flex:1"></span><label>Sortieren <select id="sort">${[['name', 'Name'], ['vk', 'VK aufsteigend'], ['vkd', 'VK absteigend'], ['marge', 'Marge']].map(([v, l]) => `<option value="${v}" ${v === s ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
   ${gruppen(r.slice(0, anzahl), r)}
   ${r.length > anzahl ? `<div class="mehr"><button class="knopf" id="mehr">Weitere ${kurz(Math.min(SEITE, r.length - anzahl))} anzeigen</button></div>` : ''}
@@ -327,13 +354,17 @@ async function start() {
 
 // ---------- Ereignisse ----------
 document.addEventListener('click', async e => {
+  const kh = e.target.closest('.kachel');
+  if (kh && K) { if (kh.dataset.h) { sel.h.clear(); sel.h.add(kh.dataset.h); } else { sel.s.clear(); sel.s.add(kh.dataset.s); } zeigen(); scrollTo(0, 0); return; }
+  const zid = e.target.closest('#z-start,#z-serien,#alle')?.id;
+  if (zid && K) { if (zid === 'alle') alleZeigen = true; else { alleZeigen = false; sel.s.clear(); if (zid === 'z-start') sel.h.clear(); } zeigen(); scrollTo(0, 0); return; }
   const c = e.target.closest('.chip');
   if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
   const k = e.target.closest('.karte');
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
   if (id === 'klapp') { const zu = offen.size > 0; offen.clear(); if (!zu) FAC.forEach(([x]) => offen.add(x)); document.querySelectorAll('details.f').forEach(d => d.open = !zu); klappText(); return; }
-  if (id === 'reset' || id === 'reset2') { FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
+  if (id === 'reset' || id === 'reset2') { alleZeigen = false; FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
   else if (id === 'mehr') { anzahl += SEITE; liste(); }
   else if (id === 'auf-f') document.body.classList.add('fo');
   else if (id === 'zu-f') document.body.classList.remove('fo');

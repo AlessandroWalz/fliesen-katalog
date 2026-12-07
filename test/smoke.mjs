@@ -28,6 +28,16 @@ await page.evaluate(([k, b]) => new Promise((res, rej) => {
   r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); const s = t.objectStore('kv'); s.put(k, 'katalog'); for (const [n, v] of Object.entries(b)) s.put(v, n); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; };
 }), [katalog, brief]);
 await page.reload();
+await page.waitForSelector('.kachel[data-h]');
+pruefe(await page.locator('.kachel[data-h]').count() === new Set(katalog.fliesen.map(f => f.h)).size, 'Startseite zeigt Hersteller-Knöpfe');
+if (!process.env.KATALOG) {
+  await page.click('.kachel[data-h="Musterhaus"]');
+  pruefe(await page.locator('.kachel[data-s]').count() >= 1, 'Hersteller zeigt Serien');
+  await page.locator('.kachel[data-s]').first().click();
+  pruefe(await page.locator('.karte').count() >= 1 && await page.locator('#z-serien').count() === 1, 'Serie zeigt Fliesen mit Zurück-Knopf');
+  await page.click('#z-start');
+}
+await page.click('#alle');
 await page.waitForSelector('.karte');
 const n = katalog.fliesen.length;
 pruefe(await page.locator('.leiste span').first().textContent() === (n === 1 ? '1 Fliese' : n.toLocaleString('de-DE') + ' Fliesen'), 'alle Fliesen gezählt');
@@ -69,7 +79,7 @@ if (!process.env.KATALOG) {
   pruefe(groesse > 2000, 'PDF erstellt (' + groesse + ' Bytes)');
   if (process.env.PDF_ZIEL) require('node:fs').copyFileSync(datei, process.env.PDF_ZIEL);
   await page.keyboard.press('Escape');
-  await page.reload(); await page.waitForSelector('.karte');
+  await page.reload(); await page.waitForSelector('.kachel');
   pruefe(await page.locator('#fr-n').textContent() === '2', 'Warenkorb bleibt nach Neuladen erhalten');
 }
 if (process.env.BILD) await page.screenshot({ path: process.env.BILD });

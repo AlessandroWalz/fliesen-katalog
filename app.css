@@ -175,3 +175,15 @@ input,select{-webkit-user-select:text;user-select:text}
 .h-gruppe{font-size:20px;margin:26px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--rand);display:flex;align-items:baseline;gap:10px}
 .h-gruppe span{color:var(--mute);font-size:15px;font-weight:500}
 .h-gruppe:first-of-type{margin-top:8px}
+
+/* Startseite: Hersteller- und Serien-Kacheln */
+.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+.kachel{border:1.5px solid var(--rand);border-radius:16px;background:var(--karte);padding:18px 18px 16px;text-align:left;display:flex;flex-direction:column;gap:4px;min-height:96px}
+.kachel:hover{border-color:var(--rand2)}
+.kachel b{font-size:20px}
+.kachel span{color:var(--mute);font-size:14px}
+.kachel .punkte{display:flex;gap:4px;margin-bottom:6px}
+.pfad{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px}
+.pfad button{color:var(--mute);font-size:15px;padding:6px 10px;border-radius:10px;border:1px solid var(--rand)}
+.pfad button:hover{color:var(--text);border-color:var(--rand2)}
+@media(max-width:700px){.kacheln{grid-template-columns:1fr 1fr;gap:10px}.kachel{padding:14px}.kachel b{font-size:17px}}
