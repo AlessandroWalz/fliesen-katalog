@@ -24,7 +24,7 @@ svg.i{width:20px;height:20px;display:block}
 .nr-in input{flex:1;height:44px;padding:0 12px;font:inherit;font-size:18px;font-weight:700;color:var(--text);background:var(--bg);border:1.5px solid var(--rand2);border-radius:10px;text-transform:uppercase}
 .nr-in button{width:52px;border-radius:10px;background:var(--akz);color:var(--akz-text);font-weight:700}
 .nr-msg{font-size:13px;color:var(--mute);margin:6px 2px 0;min-height:1em}
-.nrb{position:absolute;right:10px;top:10px;background:var(--akz);color:var(--akz-text);font-weight:800;font-size:13px;padding:3px 9px;border-radius:8px;white-space:nowrap}
+.nrb{margin-left:auto;background:var(--akz);color:var(--akz-text);font-weight:800;font-size:13px;padding:3px 9px;border-radius:8px;white-space:nowrap}
 .side-kopf{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-weight:600;padding:10px 4px 6px 8px}
 .side-kopf button{color:var(--mute);font-size:14px;font-weight:500;padding:6px}
 details.f{border-radius:12px}
@@ -164,3 +164,9 @@ input,select{-webkit-user-select:text;user-select:text}
  #dlg .mq{flex:1;height:44px}
  #dlg .inkorb{height:44px;flex:2}
 }
+
+/* keine Original-Fotos: statt Farbfläche nur ein kleiner Farbpunkt */
+.k-kopf{display:flex;align-items:center;gap:8px;margin-bottom:6px;min-height:24px}
+.k-kopf .fm{color:var(--mute);font-size:13px}
+.punkt{display:inline-block;width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(255,255,255,.25)}
+.punkt.gross{width:18px;height:18px;margin-right:10px;vertical-align:2px}

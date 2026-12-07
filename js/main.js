@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.6';
+export const VERSION = '1.0.7';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -106,7 +106,7 @@ function liste() {
 
 function karte(t) {
   const b = best(t), f = t.fm.filter(fmOk), n = f.length;
-  return `<button class="karte" data-id="${esc(t.id)}"><span class="muster" style="${muster(t)}">${bild(t)}${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}<span class="fm">${esc(n > 1 ? n + ' Formate' : b.f + ' cm')}</span></span><span class="k-text"><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
+  return `<button class="karte" data-id="${esc(t.id)}"><span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : b.f + ' cm')}</span>${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
 }
 
 function zeigen() { anzahl = SEITE; facets(); liste(); }
@@ -117,7 +117,7 @@ function detail(id) {
   const t = T.find(x => x.id === id);
   if (!t) return;
   const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/m²`;
-  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><span class="muster" style="${muster(t)}">${bild(t)}</span><div class="d-body"><h2>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
+  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
   <div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK/m²</th><th class="r ekc">EK netto/m²</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${t.fm.map((x, j) => `<tr><td data-l="Format">${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/m²" class="r"><b>${eur(x.vk)}</b><span class="netto">${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/m²" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="m²" aria-label="m²"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table>
   <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
