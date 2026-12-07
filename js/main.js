@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.3';
+export const VERSION = '1.0.4';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -294,7 +294,12 @@ async function start() {
   if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; }
   else leerseite();
   if (kt) abgleich();
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    const hatteAlten = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+    // neue Version übernommen: einmal neu laden, damit sie sofort sichtbar ist
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hatteAlten && !window.fkNeu) { window.fkNeu = true; location.reload(); } });
+  }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); });
 }
 

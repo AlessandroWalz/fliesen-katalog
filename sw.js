@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar. Bei jeder neuen Version VERSION erhöhen
 // (gleiche Nummer wie in js/main.js), sonst bekommen installierte Geräte die Änderung nicht.
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const CACHE = 'fliesen-' + VERSION;
 const DATEIEN = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
@@ -15,10 +15,13 @@ self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('fliesen-') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
-// Erst Cache, dann Netz (nur eigene Dateien). Seitenaufrufe bekommen index.html aus dem Cache.
+// Erst Netz, dann Cache (nur eigene Dateien): Updates kommen sofort an, offline hilft der Cache.
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  if (req.mode === 'navigate') { e.respondWith(caches.match('index.html', { ignoreSearch: true }).then(r => r || fetch(req))); return; }
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then(r => r || fetch(req)));
+  const ziel = req.mode === 'navigate' ? 'index.html' : req;
+  e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => {
+    if (r.ok && req.mode !== 'navigate') { const kopie = r.clone(); caches.open(CACHE).then(c => c.put(req, kopie)); }
+    return r;
+  }).catch(() => caches.match(ziel, { ignoreSearch: true })));
 });
