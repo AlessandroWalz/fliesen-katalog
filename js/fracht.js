@@ -21,15 +21,19 @@ export function berechne(pos, tarif, opt = {}) {
   const kgS = sas.reduce((a, p) => a + p.kg, 0), kgV = vet.reduce((a, p) => a + p.kg, 0);
   const zeilen = [];
   if (sas.length) {
-    // Mindestverrechnung je Lieferung (z. B. 3 t): darunter wird das Mindestgewicht berechnet
-    const kgB = Math.max(kgS, r.mindest_kg || 0), mind = kgB > kgS;
+    // Standard: Anteil an einer Sammelladung (echtes Gewicht, Ladestelle anteilig).
+    // Einzelladung: Mindestverrechnung je Lieferung (z. B. 3 t) und volle Ladestellen-Gebühr.
+    const sammel = r.mindest_kg || 3000, einzel = !!opt.einzel;
+    const kgB = einzel ? Math.max(kgS, r.mindest_kg || 0) : kgS, mind = kgB > kgS;
     zeilen.push({ text: `Rieder: ${kurz(kgS)} kg${mind ? `, berechnet Mindestmenge ${kurz(kgB)} kg` : ''} × ${eur(r.tonne)}/t`, betrag: kgB / 1000 * r.tonne });
     if (tz) zeilen.push({ text: `Treibstoffzuschlag ${eur(tz)}/t`, betrag: kgB / 1000 * tz });
     const stellen = {};
     for (const p of sas) stellen[p.hersteller] = (stellen[p.hersteller] || 0) + p.kg;
-    for (const [h, kg] of Object.entries(stellen)) zeilen.push({ text: `Ladestelle ${h} (${kurz(kg)} kg)`, betrag: stufe(r.ladestelle, kg) });
+    for (const [h, kg] of Object.entries(stellen)) zeilen.push(einzel
+      ? { text: `Ladestelle ${h} (${kurz(kg)} kg)`, betrag: stufe(r.ladestelle, kg) }
+      : { text: `Ladestelle ${h}, Anteil ${kurz(kg)} von ${kurz(sammel)} kg Sammelladung`, betrag: stufe(r.ladestelle, sammel) * Math.min(1, kg / sammel) });
     if (opt.zeitfenster) zeilen.push({ text: 'Zeitfensterbuchung', betrag: r.zeitfenster });
-    if (opt.pavullo && r.pavullo) zeilen.push({ text: 'Anfahrt Pavullo (Mirage)', betrag: r.pavullo });
+    if (opt.pavullo && r.pavullo) { const kgM = stellen.Mirage || kgS; zeilen.push(einzel ? { text: 'Anfahrt Pavullo (Mirage)', betrag: r.pavullo } : { text: 'Anfahrt Pavullo (Mirage), anteilig', betrag: r.pavullo * Math.min(1, kgM / sammel) }); }
   }
   if (vet.length) {
     const frei = kgV >= v.frei_ab;

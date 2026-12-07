@@ -62,10 +62,13 @@ if (!process.env.KATALOG) {
   await page.fill('#dlg .mq[data-i="0"]', '20'); await page.click('#dlg .inkorb[data-i="0"]');
   await page.click('#d-fr');
   const t = await page.locator('#fdlg .fsum').first().textContent();
-  pruefe(t.includes('Ladestelle Testwerk (1.000 kg)') && t.includes('50,00 €'), 'Rieder: Ladestelle bis 1.000 kg');
+  pruefe(t.includes('Ladestelle Testwerk, Anteil 1.000 von 3.000 kg Sammelladung') && t.includes('10,00 €'), 'Rieder: Ladestelle anteilig (30 € × 1/3)');
+  pruefe(t.includes('270,00 €'), 'Sammelladung gesamt 100 + 10 + 10 + 150 = 270 €');
+  await page.check('#o-einzel'); await page.waitForTimeout(100);
+  const t2 = await page.locator('#fdlg .fsum').first().textContent();
   pruefe(t.includes('Ab Vetschau 880 kg') && t.includes('150,00 €'), 'Vetschau unter 1 t');
-  pruefe(t.includes('berechnet Mindestmenge 3.000 kg'), 'Rieder: Mindestverrechnung 3 t');
-  pruefe(t.includes('530,00 €'), 'Fracht netto gesamt 300 + 30 + 50 + 150 = 530 €');
+  pruefe(t2.includes('berechnet Mindestmenge 3.000 kg') && t2.includes('Ladestelle Testwerk (1.000 kg)'), 'Einzelladung: Mindestverrechnung 3 t, volle Ladestelle');
+  pruefe(t2.includes('530,00 €'), 'Fracht netto gesamt 300 + 30 + 50 + 150 = 530 €');
   await page.click('#fdlg [data-step="1"]');
   await page.fill('#fdlg input[data-k="name"]', 'Muster'); await page.dispatchEvent('#fdlg input[data-k="name"]', 'change');
   await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');
