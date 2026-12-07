@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.7';
+export const VERSION = '1.0.8';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -312,6 +312,7 @@ document.addEventListener('click', async e => {
   const k = e.target.closest('.karte');
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
+  if (id === 'klapp') { const zu = offen.size > 0; offen.clear(); if (!zu) FAC.forEach(([x]) => offen.add(x)); document.querySelectorAll('details.f').forEach(d => d.open = !zu); klappText(); return; }
   if (id === 'reset' || id === 'reset2') { FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
   else if (id === 'mehr') { anzahl += SEITE; liste(); }
   else if (id === 'auf-f') document.body.classList.add('fo');
@@ -326,7 +327,9 @@ document.addEventListener('click', async e => {
   else if (id === 'e-save') { od.setzeKonfig({ clientId: $('e-cid').value, mandant: $('e-man').value, ordnerLink: $('e-link').value }); toast('Gespeichert'); einstellungen(); if (!K) leerseite(); }
   else if (id === 'ezu') $('edlg').close();
 });
-document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.f')) d.open ? offen.add(d.dataset.k) : offen.delete(d.dataset.k); }, true);
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.f')) { d.open ? offen.add(d.dataset.k) : offen.delete(d.dataset.k); klappText(); } }, true);
+function klappText() { const b = $('klapp'); if (b) b.textContent = offen.size ? 'Alle zuklappen' : 'Alle aufklappen'; }
+klappText();
 document.addEventListener('change', async e => {
   if (e.target.id === 'sort') { anzahl = SEITE; liste(); }
   if (e.target.id === 'e-datei' && e.target.files[0]) {
