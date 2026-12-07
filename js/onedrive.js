@@ -7,7 +7,7 @@
 //   Angebote speichert jeder in seinem eigenen OneDrive unter "MW Fliesen-Angebote".
 import * as db from './db.js';
 
-const STANDARD_CLIENT_ID = ''; // nach der App-Registrierung hier eintragen (oder in den Einstellungen)
+const STANDARD_CLIENT_ID = '6ef58b94-8025-42b7-8656-d9d22c8679f8'; // nach der App-Registrierung hier eintragen (oder in den Einstellungen)
 const STANDARD_MANDANT = 'marmor-walz.de';
 const STANDARD_ORDNER_LINK = ''; // Freigabe-Link des Ordners "MW Fliesen-Katalog/App" (für alle Mitarbeiter)
 const EIGENER_ORDNER = 'MW Fliesen-Katalog/App';

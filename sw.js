@@ -1,6 +1,6 @@
 // Service Worker: hält die App offline verfügbar. Bei jeder neuen Version VERSION erhöhen
 // (gleiche Nummer wie in js/main.js), sonst bekommen installierte Geräte die Änderung nicht.
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const CACHE = 'fliesen-' + VERSION;
 const DATEIEN = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
