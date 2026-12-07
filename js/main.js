@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.5';
+export const VERSION = '1.0.6';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -17,6 +17,8 @@ const norm = s => String(s || '').toUpperCase().replace(/\s+/g, '');
 let K = null;              // Katalog
 let T = [];                // Fliesen
 const sel = {};
+// Filter-Format: fast gleiche Maße zusammenfassen (119,7 → 120), die Tabelle zeigt weiter das genaue Maß
+const nennFormat = f => String(f).replace(/\d+(,\d+)?/g, z => { const n = parseFloat(z.replace(',', '.')); const r = Math.round(n); return n >= 100 && Math.abs(n - r) <= 0.3 ? String(r) : z; });
 const FAC = [['art', 'Art'], ['h', 'Hersteller'], ['s', 'Serie'], ['farbe', 'Farbe'], ['f', 'Format'], ['st', 'Stärke'],
   ['optik', 'Optik'], ['ob', 'Oberfläche'], ['r', 'Rutschhemmung']];
 FAC.forEach(([k]) => sel[k] = new Set());
@@ -32,14 +34,14 @@ const COL = { Beige: '#cdbb9f', Grau: '#9a9892', Weiß: '#f2f0ec', Schwarz: '#2a
 
 // ---------- Werte je Filter ----------
 function werte(t, k) {
-  if (k === 'f') return t.fm.map(x => x.f);
+  if (k === 'f') return t.fm.map(x => nennFormat(x.f));
   if (k === 'st') return t.fm.map(x => mm(x.st));
   if (k === 'ob') return t.fm.map(x => x.ob || 'ohne');
   if (k === 'r') return t.fm.map(x => x.r || 'ohne Angabe');
   if (k === 'art') return [t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'];
   return [t[k] || 'ohne'];
 }
-const fmOk = x => (!sel.f.size || sel.f.has(x.f)) && (!sel.st.size || sel.st.has(mm(x.st))) && (!sel.ob.size || sel.ob.has(x.ob || 'ohne'))
+const fmOk = x => (!sel.f.size || sel.f.has(nennFormat(x.f))) && (!sel.st.size || sel.st.has(mm(x.st))) && (!sel.ob.size || sel.ob.has(x.ob || 'ohne'))
   && (!sel.r.size || sel.r.has(x.r || 'ohne Angabe')) && preisOk(x);
 function preisOk(x) {
   const lo = parseFloat(($('pmin').value || '').replace(',', '.')), hi = parseFloat(($('pmax').value || '').replace(',', '.'));
