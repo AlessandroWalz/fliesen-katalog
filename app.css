@@ -187,3 +187,7 @@ input,select{-webkit-user-select:text;user-select:text}
 .pfad button{color:var(--mute);font-size:15px;padding:6px 10px;border-radius:10px;border:1px solid var(--rand)}
 .pfad button:hover{color:var(--text);border-color:var(--rand2)}
 @media(max-width:700px){.kacheln{grid-template-columns:1fr 1fr;gap:10px}.kachel{padding:14px}.kachel b{font-size:17px}}
+
+.fpos input.frei{border-color:var(--akzent,#c9a227)}
+.fpos td input[data-marge]{width:64px}
+.liste{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}

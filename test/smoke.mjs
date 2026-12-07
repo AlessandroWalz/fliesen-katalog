@@ -69,11 +69,16 @@ if (!process.env.KATALOG) {
   pruefe(t.includes('Ab Vetschau 880 kg') && t.includes('150,00 €'), 'Vetschau unter 1 t');
   pruefe(t2.includes('berechnet Mindestmenge 3.000 kg') && t2.includes('Ladestelle Testwerk (1.000 kg)'), 'Einzelladung: Mindestverrechnung 3 t, volle Ladestelle');
   pruefe(t2.includes('530,00 €'), 'Fracht netto gesamt 300 + 30 + 50 + 150 = 530 €');
+  await page.fill('#fdlg input[data-marge="0"]', '50'); await page.dispatchEvent('#fdlg input[data-marge="0"]', 'change'); await page.waitForTimeout(100);
+  pruefe(await page.inputValue('#fdlg input[data-vkn="0"]') === '40' && (await page.locator('#fdlg .fpos tbody tr').first().textContent()).includes('2.380,00 €'), 'Marge 50 % auf EK 20 = VK netto 40, 50 m² × 47,60 = 2.380 €');
+  await page.fill('#fdlg input[data-vkn="0"]', '30'); await page.dispatchEvent('#fdlg input[data-vkn="0"]', 'change'); await page.waitForTimeout(100);
+  pruefe(await page.inputValue('#fdlg input[data-marge="0"]') === '33.3' && (await page.locator('#fdlg .fpos tbody tr').first().textContent()).includes('1.785,00 €'), 'VK netto 30 frei: Marge 33,3 %, Summe 1.785 €');
   await page.click('#fdlg [data-step="1"]');
   await page.fill('#fdlg input[data-k="name"]', 'Muster'); await page.dispatchEvent('#fdlg input[data-k="name"]', 'change');
   await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');
   await page.click('#fdlg .d-fuss [data-step="2"]');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Sehr geehrte Familie Muster,'), 'Vorschau mit Anrede');
+  pruefe((await page.locator('#fdlg .papier').textContent()).includes('35,70 €'), 'Angebot nimmt den freien VK (35,70 € brutto)');
   await page.click('#pdf');
   const link = await page.waitForSelector('#pdfmsg a[download]');
   const dl = await Promise.all([page.waitForEvent('download'), link.click()]);
