@@ -1,0 +1,17 @@
+{
+  "name": "Fliesen-Katalog",
+  "short_name": "Fliesen",
+  "description": "Fliesen-Katalog von Marmor-Walz: Preise, Formate, Ausstellungs-Nummern, Fracht und Angebote. Läuft offline.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#424041",
+  "theme_color": "#424041",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

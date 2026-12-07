@@ -1,0 +1,1 @@
+jsPDF 4.2.1 (npm), MIT-Lizenz

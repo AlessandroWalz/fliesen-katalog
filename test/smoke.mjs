@@ -1,0 +1,73 @@
+// Durchlauf der wichtigsten Abläufe im Browser: Katalog, Suche, Filter, Nummern, Warenkorb, Fracht, Angebots-PDF.
+// Aufruf: node test/smoke.mjs   (braucht Playwright und Chrome)
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { starte } from './server.mjs';
+import { testkatalog } from './testkatalog.mjs';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT || 'playwright');
+
+const wurzel = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const katalog = process.env.KATALOG ? JSON.parse(require('node:fs').readFileSync(process.env.KATALOG, 'utf8')) : testkatalog();
+const server = await starte(wurzel);
+const url = `http://127.0.0.1:${server.address().port}/`;
+const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+const page = await browser.newPage({ viewport: { width: 1300, height: 900 }, acceptDownloads: true });
+const fehler = [];
+page.on('pageerror', e => fehler.push(e.message));
+let ok = 0, nok = 0;
+const pruefe = (bed, text) => { bed ? ok++ : nok++; console.log((bed ? '  ok   ' : '  FEHLER ') + text); };
+
+await page.goto(url);
+const fs = require('node:fs');
+const brief = process.env.BRIEFPAPIER ? Object.fromEntries(['kopf', 'fuss'].map(n => [n, 'data:image/jpeg;base64,' + fs.readFileSync(path.join(process.env.BRIEFPAPIER, n + '.jpg')).toString('base64')])) : {};
+await page.evaluate(([k, b]) => new Promise((res, rej) => {
+  const r = indexedDB.open('fliesen-katalog', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); const s = t.objectStore('kv'); s.put(k, 'katalog'); for (const [n, v] of Object.entries(b)) s.put(v, n); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = rej; };
+}), [katalog, brief]);
+await page.reload();
+await page.waitForSelector('.karte');
+const n = katalog.fliesen.length;
+pruefe(await page.locator('.leiste span').first().textContent() === (n === 1 ? '1 Fliese' : n.toLocaleString('de-DE') + ' Fliesen'), 'alle Fliesen gezählt');
+
+if (!process.env.KATALOG) {
+  await page.fill('#q', 'eiche'); await page.waitForTimeout(50);
+  pruefe(await page.locator('.karte').count() === 1, 'Suche "eiche" findet 1 Fliese');
+  await page.fill('#q', ''); await page.click('.chip[data-k="h"][data-v="Musterhaus"]');
+  pruefe(await page.locator('.karte').count() === 2, 'Filter Hersteller');
+  await page.click('#reset');
+  pruefe(await page.locator('.dk').count() === 0, 'kein 2-cm-Schild');
+  await page.fill('#nr', 'w1'); await page.click('#nrf button');
+  pruefe(await page.locator('#dlg[open] h2').textContent() === 'Probe Stein Grau', 'Nummer W1 öffnet die Fliese');
+  await page.fill('#dlg .mq[data-i="0"]', '50'); await page.click('#dlg .inkorb[data-i="0"]');
+  await page.keyboard.press('Escape');
+  await page.click('.seg button[data-art="Terrasse"]'); await page.fill('#nr', '7'); await page.click('#nrf button');
+  await page.fill('#dlg .mq[data-i="0"]', '20'); await page.click('#dlg .inkorb[data-i="0"]');
+  await page.click('#d-fr');
+  const t = await page.locator('#fdlg .fsum').first().textContent();
+  pruefe(t.includes('Ladestelle Testwerk (1.000 kg)') && t.includes('50,00 €'), 'Rieder: Ladestelle bis 1.000 kg');
+  pruefe(t.includes('Ab Vetschau 880 kg') && t.includes('150,00 €'), 'Vetschau unter 1 t');
+  pruefe(t.includes('310,00 €'), 'Fracht netto gesamt 100 + 10 + 50 + 150 = 310 €');
+  await page.click('#fdlg [data-step="1"]');
+  await page.fill('#fdlg input[data-k="name"]', 'Muster'); await page.dispatchEvent('#fdlg input[data-k="name"]', 'change');
+  await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');
+  await page.click('#fdlg .d-fuss [data-step="2"]');
+  pruefe((await page.locator('#fdlg .papier').textContent()).includes('Sehr geehrte Familie Muster,'), 'Vorschau mit Anrede');
+  await page.click('#pdf');
+  const link = await page.waitForSelector('#pdfmsg a[download]');
+  const dl = await Promise.all([page.waitForEvent('download'), link.click()]);
+  const datei = await dl[0].path();
+  const groesse = require('node:fs').statSync(datei).size;
+  pruefe(groesse > 2000, 'PDF erstellt (' + groesse + ' Bytes)');
+  if (process.env.PDF_ZIEL) require('node:fs').copyFileSync(datei, process.env.PDF_ZIEL);
+  await page.keyboard.press('Escape');
+  await page.reload(); await page.waitForSelector('.karte');
+  pruefe(await page.locator('#fr-n').textContent() === '2', 'Warenkorb bleibt nach Neuladen erhalten');
+}
+if (process.env.BILD) await page.screenshot({ path: process.env.BILD });
+pruefe(fehler.length === 0, 'keine Skriptfehler ' + (fehler.join(' | ') || ''));
+await browser.close(); server.close();
+console.log(`${ok} ok, ${nok} Fehler`);
+process.exit(nok ? 1 : 0);

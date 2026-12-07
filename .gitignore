@@ -1,0 +1,10 @@
+# Preisdaten und Briefpapier gehören NIE ins Repo (liegen in OneDrive)
+daten/
+*.xlsx
+*.pdf
+katalog*.json
+kopf.jpg
+fuss.jpg
+node_modules/
+test/ergebnis/
+__pycache__/

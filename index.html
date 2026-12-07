@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fliesen-Katalog</title>
+<meta name="theme-color" content="#424041">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Fliesen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-64.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+<script src="vendor/jspdf.umd.min.js" defer></script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<aside class="side" id="side" aria-label="Suche und Filter">
+ <div class="side-oben"><img class="logo" src="icons/logo-walz.svg" alt="WALZ"><button class="knopf nur-schmal" id="zu-f">Fertig</button></div>
+ <div class="nr-box"><p class="lbl">Ausstellungs-Nummer</p><div class="seg" role="group" aria-label="Art"><button class="an" data-art="Fliese">Fliese</button><button data-art="Terrasse">Terrassenplatte</button></div><form class="nr-in" id="nrf"><input id="nr" placeholder="z. B. W12" autocomplete="off" enterkeyhint="search" aria-label="Nummer"><button>Los</button></form><p class="nr-msg" id="nrmsg">Wand W…, Ständer S…, Ausstellung z. B. 11 F</p></div>
+ <label class="suche"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Fliese, Serie oder Hersteller" autocomplete="off" aria-label="Suche"></label>
+ <div class="side-kopf">Filter <button id="reset">Alle zurücksetzen</button></div>
+ <div id="facets"></div>
+ <div class="side-kopf">Preis VK brutto je m²</div>
+ <div class="preis"><input id="pmin" inputmode="decimal" placeholder="von €" aria-label="Preis von"><span>–</span><input id="pmax" inputmode="decimal" placeholder="bis €" aria-label="Preis bis"></div>
+ <button class="status" id="status">Wird geladen …</button>
+</aside>
+<main class="main" id="main">
+ <div class="kopf">
+  <button class="knopf nur-schmal" id="auf-f"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</button>
+  <div class="krumen hide-s">Fliesen-Katalog</div>
+  <button class="knopf" id="ek-t" title="EK ausblenden, z. B. wenn ein Kunde mitschaut">EK sichtbar</button>
+  <button class="neu" type="button" id="fr-auf"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 4h2l2.4 11h10.2L20 8H7"/><circle cx="9" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/></svg>Angebot<span id="fr-n"></span></button>
+ </div>
+ <div id="inhalt"><p class="leer">Wird geladen …</p></div>
+</main>
+<dialog id="dlg"></dialog>
+<dialog id="fdlg"></dialog>
+<dialog id="edlg"></dialog>
+<noscript>Diese App braucht JavaScript.</noscript>
+</body>
+</html>

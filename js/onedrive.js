@@ -1,0 +1,138 @@
+// Microsoft-Anmeldung und OneDrive (Microsoft Graph), ohne Fremdbibliothek, gleich aufgebaut wie im Notizbuch.
+//
+// Anmeldung: OAuth 2.0 mit PKCE (Single-Page-App) über die App-Registrierung im Firmenkonto (siehe README).
+// Daten (kommen nie ins Repo):
+//   OneDrive-Ordner "MW Fliesen-Katalog/App": katalog.json, kopf.jpg, fuss.jpg (Briefpapier)
+//   Andere Mitarbeiter bekommen den Ordner "App" freigegeben; die App findet ihn über den Freigabe-Link.
+//   Angebote speichert jeder in seinem eigenen OneDrive unter "MW Fliesen-Angebote".
+import * as db from './db.js';
+
+const STANDARD_CLIENT_ID = ''; // nach der App-Registrierung hier eintragen (oder in den Einstellungen)
+const STANDARD_MANDANT = 'marmor-walz.de';
+const STANDARD_ORDNER_LINK = ''; // Freigabe-Link des Ordners "MW Fliesen-Katalog/App" (für alle Mitarbeiter)
+const EIGENER_ORDNER = 'MW Fliesen-Katalog/App';
+const ANGEBOTE = 'MW Fliesen-Angebote';
+const SCOPES = 'offline_access User.Read Files.ReadWrite.All';
+const GRAPH = 'https://graph.microsoft.com/v1.0';
+
+export const konfig = () => ({
+  clientId: (localStorage.getItem('fk.clientId') || STANDARD_CLIENT_ID).trim(),
+  mandant: (localStorage.getItem('fk.mandant') || STANDARD_MANDANT).trim(),
+  ordnerLink: (localStorage.getItem('fk.ordnerLink') ?? STANDARD_ORDNER_LINK).trim(),
+});
+export const eingerichtet = () => !!konfig().clientId;
+export function setzeKonfig({ clientId, mandant, ordnerLink }) {
+  if (clientId != null) localStorage.setItem('fk.clientId', clientId.trim());
+  if (mandant != null) localStorage.setItem('fk.mandant', (mandant || STANDARD_MANDANT).trim());
+  if (ordnerLink != null) localStorage.setItem('fk.ordnerLink', ordnerLink.trim());
+}
+export const rueckAdresse = () => new URL('./', location.href).href;
+const authUrl = p => `https://login.microsoftonline.com/${encodeURIComponent(konfig().mandant)}/oauth2/v2.0/${p}`;
+
+let tok;
+const ladeTok = async () => { if (tok === undefined) tok = (await db.hole('tok')) || null; return tok; };
+const speichereTok = async t => { tok = t; await db.setze('tok', t); };
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const zufall = n => b64url(crypto.getRandomValues(new Uint8Array(n)));
+
+export class AnmeldungNoetig extends Error {}
+
+export async function anmelden(still = false) {
+  const verifier = zufall(48), state = zufall(16);
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  localStorage.setItem('fk.pkce', JSON.stringify({ verifier, state, still }));
+  const q = new URLSearchParams({
+    client_id: konfig().clientId, response_type: 'code', redirect_uri: rueckAdresse(), response_mode: 'query',
+    scope: SCOPES, state, code_challenge: challenge, code_challenge_method: 'S256',
+    ...(still ? { prompt: 'none', ...(tok?.konto ? { login_hint: tok.konto } : {}) } : { prompt: 'select_account' }),
+  });
+  location.assign(authUrl('authorize') + '?' + q);
+}
+
+async function tokenAnfrage(felder) {
+  const r = await fetch(authUrl('token'), { method: 'POST', body: new URLSearchParams({ client_id: konfig().clientId, scope: SCOPES, ...felder }) });
+  return { ok: r.ok, status: r.status, j: await r.json().catch(() => ({})) };
+}
+async function merkeTokens(j) {
+  await speichereTok({ ...(tok || {}), access: j.access_token, exp: Date.now() + ((j.expires_in || 3600) - 120) * 1000, refresh: j.refresh_token || tok?.refresh });
+}
+
+// Beim Start: Rückkehr von der Microsoft-Anmeldung verarbeiten. Liefert '' (keine), 'ok' oder eine Fehlermeldung.
+export async function nachAnmeldung() {
+  const u = new URL(location.href);
+  const code = u.searchParams.get('code'), st = u.searchParams.get('state'), err = u.searchParams.get('error');
+  if (!code && !err) return '';
+  const pk = JSON.parse(localStorage.getItem('fk.pkce') || 'null');
+  localStorage.removeItem('fk.pkce');
+  history.replaceState(null, '', rueckAdresse());
+  if (err) return pk?.still ? 'Anmeldung abgelaufen, bitte neu anmelden.' : 'Anmeldung abgebrochen: ' + (u.searchParams.get('error_description') || err);
+  if (!pk || pk.state !== st) return 'Anmeldung ungültig, bitte nochmal anmelden.';
+  const { ok, j } = await tokenAnfrage({ grant_type: 'authorization_code', code, redirect_uri: rueckAdresse(), code_verifier: pk.verifier });
+  if (!ok) return 'Anmeldung fehlgeschlagen: ' + (j.error_description || j.error || 'unbekannt');
+  await merkeTokens(j);
+  try {
+    const me = await graph('/me?$select=userPrincipalName,displayName');
+    await speichereTok({ ...tok, konto: me.userPrincipalName || '', name: me.displayName || '' });
+  } catch { /* nur Anzeige */ }
+  return 'ok';
+}
+
+export async function konto() { await ladeTok(); return tok?.refresh || tok?.access ? { konto: tok.konto || '', name: tok.name || '' } : null; }
+
+async function zugang() {
+  await ladeTok();
+  if (!tok?.access && !tok?.refresh) throw new AnmeldungNoetig('Nicht angemeldet');
+  if (tok.access && Date.now() < tok.exp) return tok.access;
+  if (!tok.refresh) throw new AnmeldungNoetig('Anmeldung abgelaufen');
+  const { ok, status, j } = await tokenAnfrage({ grant_type: 'refresh_token', refresh_token: tok.refresh });
+  if (!ok) {
+    if (status === 400 || status === 401) { await speichereTok({ ...tok, access: null, refresh: null }); throw new AnmeldungNoetig('Anmeldung abgelaufen'); }
+    throw new Error('Anmeldedienst antwortet nicht (' + status + ')');
+  }
+  await merkeTokens(j);
+  return tok.access;
+}
+
+export async function abmelden() { await speichereTok(null); }
+
+const warte = ms => new Promise(r => setTimeout(r, ms));
+async function graph(pfad, { methode = 'GET', body, kopf = {}, roh = false, ok404 = false } = {}) {
+  const url = pfad.startsWith('http') ? pfad : GRAPH + pfad;
+  for (let versuch = 0; ; versuch++) {
+    const r = await fetch(url, { method: methode, body, headers: { Authorization: 'Bearer ' + await zugang(), ...kopf } });
+    if (r.status === 401 && versuch === 0) { tok.exp = 0; continue; }
+    if ((r.status === 429 || r.status >= 500) && versuch < 3) { await warte((+r.headers.get('Retry-After') || 2 ** versuch) * 1000); continue; }
+    if (r.status === 404 && ok404) return null;
+    if (!r.ok) { const e = new Error('OneDrive meldet Fehler ' + r.status); e.status = r.status; throw e; }
+    return roh ? r : r.status === 204 ? null : r.json();
+  }
+}
+
+// Ordner "App" finden: über den Freigabe-Link (alle Mitarbeiter) oder im eigenen OneDrive (Alessandro)
+async function appOrdner() {
+  const link = konfig().ordnerLink;
+  if (link) {
+    const id = 'u!' + btoa(unescape(encodeURIComponent(link))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+    const it = await graph(`/shares/${id}/driveItem?$select=id,parentReference`);
+    return `/drives/${it.parentReference.driveId}/items/${it.id}`;
+  }
+  const it = await graph(`/me/drive/root:/${EIGENER_ORDNER.split('/').map(encodeURIComponent).join('/')}?$select=id,parentReference`);
+  return `/drives/${it.parentReference.driveId}/items/${it.id}`;
+}
+
+// Datei aus dem App-Ordner holen, nur wenn sie sich geändert hat (eTag). Liefert { neu, etag, blob }.
+export async function holeAusApp(name, altEtag) {
+  const basis = await appOrdner();
+  const meta = await graph(`${basis}:/${encodeURIComponent(name)}?$select=eTag,lastModifiedDateTime`, { ok404: true });
+  if (!meta) return { fehlt: true };
+  if (meta.eTag === altEtag) return { neu: false, etag: meta.eTag };
+  const r = await graph(`${basis}:/${encodeURIComponent(name)}:/content`, { roh: true });
+  return { neu: true, etag: meta.eTag, geaendert: meta.lastModifiedDateTime, blob: await r.blob() };
+}
+
+// Angebots-PDF im eigenen OneDrive ablegen, liefert den Web-Link
+export async function angebotSpeichern(dateiname, blob) {
+  const p = `/me/drive/root:/${encodeURIComponent(ANGEBOTE)}/${encodeURIComponent(dateiname)}:/content`;
+  const it = await graph(p, { methode: 'PUT', body: blob, kopf: { 'Content-Type': 'application/pdf' } });
+  return it?.webUrl || '';
+}

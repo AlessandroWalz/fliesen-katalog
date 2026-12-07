@@ -1,0 +1,378 @@
+// Fliesen-Katalog Marmor-Walz: Oberfläche (Suche, Filter, Nummernsuche, Detail, Warenkorb, Angebot).
+import * as db from './db.js';
+import * as od from './onedrive.js';
+import * as fracht from './fracht.js';
+import * as angebot from './angebot.js';
+
+export const VERSION = '1.0.0';
+const MWST = 1.19;
+const SEITE = 120; // so viele Karten auf einmal zeichnen
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eur = fracht.eur, kurz = fracht.kurz;
+const mm = st => String(st).replace('.', ',') + ' mm';
+const norm = s => String(s || '').toUpperCase().replace(/\s+/g, '');
+
+let K = null;              // Katalog
+let T = [];                // Fliesen
+const sel = {};
+const FAC = [['art', 'Art'], ['h', 'Hersteller'], ['s', 'Serie'], ['farbe', 'Farbe'], ['f', 'Format'], ['st', 'Stärke'],
+  ['optik', 'Optik'], ['ob', 'Oberfläche'], ['r', 'Rutschhemmung']];
+FAC.forEach(([k]) => sel[k] = new Set());
+const offen = new Set(['h', 'farbe', 'f']);
+let anzahl = SEITE, nrArt = 'Fliese';
+let korb = [];             // [{ id, i, m2 }]
+const opt = { zeit: false, avis: false, frMit: true, frBetrag: null, schritt: 0, lief: 'Lieferung frei Baustelle', treibstoff: null };
+let kunde = { anrede: 'Familie', vorname: '', name: '', strasse: '', ort: '', telefon: '', mail: '', betreff: '', berater: '' };
+let bilder = null;         // Briefpapier { kopf, fuss } als dataURL
+
+const COL = { Beige: '#cdbb9f', Grau: '#9a9892', Weiß: '#f2f0ec', Schwarz: '#2a2a2c', Braun: '#8a603e', Anthrazit: '#4b4a4a',
+  Rot: '#a65a46', Grün: '#7d8a6c', Blau: '#5f7891', Gelb: '#c9a64a', Sonstige: '#8f8a84' };
+
+// ---------- Werte je Filter ----------
+function werte(t, k) {
+  if (k === 'f') return t.fm.map(x => x.f);
+  if (k === 'st') return t.fm.map(x => mm(x.st));
+  if (k === 'ob') return t.fm.map(x => x.ob || 'ohne');
+  if (k === 'r') return t.fm.map(x => x.r || 'ohne Angabe');
+  if (k === 'art') return [t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'];
+  return [t[k] || 'ohne'];
+}
+const fmOk = x => (!sel.f.size || sel.f.has(x.f)) && (!sel.st.size || sel.st.has(mm(x.st))) && (!sel.ob.size || sel.ob.has(x.ob || 'ohne'))
+  && (!sel.r.size || sel.r.has(x.r || 'ohne Angabe')) && preisOk(x);
+function preisOk(x) {
+  const lo = parseFloat(($('pmin').value || '').replace(',', '.')), hi = parseFloat(($('pmax').value || '').replace(',', '.'));
+  return (isNaN(lo) || x.vk >= lo) && (isNaN(hi) || x.vk <= hi);
+}
+function passt(t, ohne) {
+  if (t._q) {
+    const q = $('q').value.trim().toLowerCase();
+    if (q && !q.split(/\s+/).every(w => t._q.includes(w))) return false;
+  }
+  for (const [k] of FAC) {
+    if (k === ohne || !sel[k].size) continue;
+    if (!werte(t, k).some(v => sel[k].has(v))) return false;
+  }
+  return t.fm.some(fmOk);
+}
+
+// ---------- Darstellung ----------
+function muster(t) {
+  const c = COL[t.farbe] || '#8f8a84', o = t.optik;
+  let bg;
+  if (o === 'Holzoptik') bg = `repeating-linear-gradient(90deg,${c} 0 9px,rgba(0,0,0,.08) 9px 11px,${c} 11px 23px,rgba(255,255,255,.07) 23px 25px),${c}`;
+  else if (o === 'Marmoroptik') bg = `linear-gradient(125deg,transparent 40%,rgba(120,120,120,.35) 41%,transparent 43%),linear-gradient(60deg,transparent 62%,rgba(150,140,130,.3) 63%,transparent 64.5%),radial-gradient(circle at 30% 30%,rgba(255,255,255,.25),transparent 60%),${c}`;
+  else if (o === 'Terrazzo') bg = `radial-gradient(circle at 20% 30%,#8a8580 0 3px,transparent 4px),radial-gradient(circle at 70% 60%,#5c5a58 0 4px,transparent 5px),radial-gradient(circle at 45% 80%,#c4a28f 0 3px,transparent 4px) 0 0/60px 60px,${c}`;
+  else bg = `radial-gradient(ellipse at 20% 80%,rgba(255,255,255,.12),transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(0,0,0,.12),transparent 55%),${c}`;
+  return `background:${bg}`;
+}
+const bild = t => t.bild ? `<img src="${esc(t.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+const nrText = t => t.nr.map(n => (n.art === 'Terrasse' ? 'T ' : '') + 'Nr. ' + n.nr).join(' · ');
+
+function facets() {
+  $('facets').innerHTML = FAC.map(([k, l]) => {
+    const cnt = {};
+    for (const t of T) if (passt(t, k)) new Set(werte(t, k)).forEach(v => cnt[v] = (cnt[v] || 0) + 1);
+    const alle = [...new Set(T.flatMap(t => werte(t, k)))];
+    const num = k === 'f' || k === 'st';
+    alle.sort((a, b) => num ? (parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')) || a.localeCompare(b)) : a.localeCompare(b, 'de'));
+    const zeigen = alle.filter(v => cnt[v] || sel[k].has(v));
+    const viele = zeigen.length > 40 && !sel[k].size;
+    return `<details class="f" data-k="${k}" ${offen.has(k) ? 'open' : ''}><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>${l}<span class="n">${sel[k].size ? sel[k].size + ' gewählt' : zeigen.length}</span></summary><div class="opts">${(viele ? zeigen.filter(v => cnt[v] >= 1).slice(0, 60) : zeigen).map(v => `<button class="chip ${sel[k].has(v) ? 'an' : ''}" data-k="${k}" data-v="${esc(v)}">${k === 'farbe' ? `<span class="sw" style="background:${COL[v] || '#888'}"></span>` : ''}${esc(v)} <span class="z">${cnt[v] || 0}</span></button>`).join('')}${viele ? '<span class="z" style="padding:8px">… Suche nutzen, um weiter einzugrenzen</span>' : ''}</div></details>`;
+  }).join('');
+}
+
+const best = t => t.fm.filter(fmOk).sort((a, b) => a.vk - b.vk)[0];
+const marge = x => (x.vk / MWST - x.ek) / (x.vk / MWST);
+
+function liste() {
+  const r = T.filter(t => passt(t));
+  const s = $('sort')?.value || 'name';
+  r.sort((a, b) => s === 'vk' ? best(a).vk - best(b).vk : s === 'vkd' ? best(b).vk - best(a).vk : s === 'marge' ? marge(best(b)) - marge(best(a))
+    : s === 'hst' ? a.h.localeCompare(b.h) || a.s.localeCompare(b.s) || a.n.localeCompare(b.n) : (a.s + a.n).localeCompare(b.s + b.n, 'de'));
+  const ak = FAC.flatMap(([k]) => [...sel[k]].map(v => `<button class="chip" data-k="${k}" data-v="${esc(v)}">${esc(v)} ✕</button>`));
+  const hs = [...sel.h], q = $('q').value.trim();
+  const titel = hs.length === 1 ? hs[0] : q ? 'Suche: ' + q : sel.art.size === 1 ? (sel.art.has('Fliese') ? 'Fliesen' : 'Terrassenplatten') : 'Alle Fliesen';
+  $('inhalt').innerHTML = `<h1>${esc(titel)}</h1><div class="aktiv-f">${ak.join('')}</div>
+  <div class="leiste"><span>${r.length === 1 ? '1 Fliese' : kurz(r.length) + ' Fliesen'}</span><span style="flex:1"></span><label>Sortieren <select id="sort">${[['name', 'Name'], ['hst', 'Hersteller'], ['vk', 'VK aufsteigend'], ['vkd', 'VK absteigend'], ['marge', 'Marge']].map(([v, l]) => `<option value="${v}" ${v === s ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+  <div class="karten">${r.slice(0, anzahl).map(karte).join('')}</div>
+  ${r.length > anzahl ? `<div class="mehr"><button class="knopf" id="mehr">Weitere ${kurz(Math.min(SEITE, r.length - anzahl))} anzeigen</button></div>` : ''}
+  ${r.length ? '' : '<p class="leer">Keine Fliese passt zu Suche und Filtern. <button class="knopf" id="reset2">Filter zurücksetzen</button></p>'}
+  <p class="beispiel">Preisstand: ${esc(Object.entries(K.quellen || {}).map(([h, q]) => h + ' ' + q).join(' · '))}. Katalog vom ${esc(new Date(K.stand).toLocaleDateString('de-DE'))}.</p>`;
+}
+
+function karte(t) {
+  const b = best(t), f = t.fm.filter(fmOk), n = f.length;
+  return `<button class="karte" data-id="${esc(t.id)}"><span class="muster" style="${muster(t)}">${bild(t)}${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}<span class="fm">${esc(n > 1 ? n + ' Formate' : b.f + ' cm')}</span></span><span class="k-text"><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
+}
+
+function zeigen() { anzahl = SEITE; facets(); liste(); }
+
+// ---------- Detail ----------
+const zu = id => `<button class="zu" id="${id}" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+function detail(id) {
+  const t = T.find(x => x.id === id);
+  if (!t) return;
+  const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/m²`;
+  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><span class="muster" style="${muster(t)}">${bild(t)}</span><div class="d-body"><h2>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
+  <div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
+  <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK/m²</th><th class="r ekc">EK netto/m²</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${t.fm.map((x, j) => `<tr><td>${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td class="r">${mm(x.st)}</td><td>${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td class="r"><b>${eur(x.vk)}</b><span class="netto">${eur(x.vk / MWST)} netto</span></td><td class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="m²" aria-label="m²"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table>
+  <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
+  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-fr">Zum Warenkorb</button></div></div></div></div>`;
+  $('dlg').dataset.id = id;
+  if (!$('dlg').open) $('dlg').showModal();
+}
+
+// ---------- Warenkorb und Angebot ----------
+const STEPS = ['Warenkorb', 'Kunde', 'Angebot'];
+function rechnen() {
+  const pos = korb.map(k => { const t = T.find(x => x.id === k.id); const fm = t?.fm[k.i]; return t && fm ? { ...k, t, fm, kg: k.m2 * fracht.kgJeM2(fm), sum: k.m2 * fm.vk } : null; }).filter(Boolean);
+  const fr = fracht.berechne(pos.map(p => ({ hersteller: p.t.h, ab: p.fm.ab, kg: p.kg })), K.fracht, { zeitfenster: opt.zeit, avis: opt.avis, treibstoff: opt.treibstoff ?? undefined });
+  const frVK = opt.frBetrag != null ? opt.frBetrag : Math.ceil(fr.summe * MWST);
+  const ware = pos.reduce((a, p) => a + p.sum, 0), m2 = pos.reduce((a, p) => a + p.m2, 0);
+  const ek = pos.reduce((a, p) => a + p.m2 * p.fm.ek, 0) + fr.summe;
+  return { pos, fr, frVK, ware, m2, ek, ges: ware + (opt.frMit && pos.length ? frVK : 0) };
+}
+async function korbSpeichern() { $('fr-n').textContent = korb.length || ''; await db.setze('korb', { korb, opt, kunde }); }
+
+function korbZeigen() {
+  if (!$('fdlg').open) return;
+  const r = rechnen(), s = opt.schritt;
+  const kopf = `<h2>Angebot erstellen</h2><div class="steps">${STEPS.map((n, i) => `<button data-step="${i}" class="${i === s ? 'an' : ''}" ${i > 0 && !korb.length ? 'disabled' : ''}>${i + 1}. ${n}</button>`).join('')}</div>`;
+  let inhalt = '';
+  if (s === 0) {
+    inhalt = r.pos.length ? `<table class="fpos"><thead><tr><th>Fliese</th><th>Format</th><th class="r">m²</th><th class="r">VK/m²</th><th class="r">Summe</th><th></th></tr></thead><tbody>${r.pos.map((p, n) => `<tr><td>${esc(p.t.s)} ${esc(p.t.n)}<br><span class="netto" style="margin:0">${esc(p.t.h)}${p.t.nr.length ? ' · ' + esc(nrText(p.t)) : ''}${p.fm.ab === 'Vetschau' ? ' · ab Vetschau' : ''}</span></td><td>${esc(p.fm.f)} · ${mm(p.fm.st)}${p.fm.m2krt ? `<span class="ekr">${String(p.fm.m2krt).replace('.', ',')} m²/Karton</span>` : ''}</td><td class="r"><input type="number" min="0" step="0.01" inputmode="decimal" value="${p.m2}" data-n="${n}" aria-label="m²"></td><td class="r">${eur(p.fm.vk)}</td><td class="r"><b>${eur(p.sum)}</b></td><td class="r"><button class="add" data-weg="${n}" title="Entfernen" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>
+    <div class="fsum"><p class="lbl2">Fracht (unser EK, netto) · ${kurz(r.fr.kg)} kg${r.pos.some(p => fracht.geschaetzt(p.fm)) ? ' (Gewicht teils geschätzt)' : ''}</p><table><tbody>${r.fr.zeilen.map(z => `<tr><td>${esc(z.text)}</td><td class="r">${eur(z.betrag)}</td></tr>`).join('')}</tbody></table><div class="tot"><span>Fracht netto</span><span>${eur(r.fr.summe)}</span></div>
+    <div class="fopt"><label><input type="checkbox" id="o-zeit" ${opt.zeit ? 'checked' : ''}> Zeitfenster Rieder (+${eur(K.fracht.rieder.zeitfenster)})</label><label><input type="checkbox" id="o-avis" ${opt.avis ? 'checked' : ''}> Avisierung Vetschau (+${eur(K.fracht.vetschau.avis)})</label><label>Treibstoff <input type="number" id="tz" step="0.5" value="${opt.treibstoff ?? K.fracht.rieder.treibstoff}"> €/t</label></div>
+    <div class="fopt"><label><input type="checkbox" id="o-fa" ${opt.frMit ? 'checked' : ''}> Fracht ins Angebot als</label><label><input type="number" id="o-fb" step="1" value="${r.frVK}"> € brutto</label></div></div>
+    <div class="fsum"><div class="tot"><span>Angebotssumme brutto</span><span>${eur(r.ges)}</span></div><p class="m" style="margin:4px 0 0">${kurz(r.m2)} m² Ware ${eur(r.ware)}${opt.frMit ? ` + Fracht ${eur(r.frVK)}` : ''}<span class="ek"> · Marge ca. ${r.ges ? Math.round((r.ges / MWST - r.ek) / (r.ges / MWST) * 100) : 0} %</span></p></div>
+    <div class="d-fuss"><button class="knopf an" data-step="1">Weiter zu den Kundendaten</button><button class="knopf" id="leeren">Warenkorb leeren</button></div>`
+      : '<p class="leer" style="margin:24px auto">Der Warenkorb ist leer. Öffne eine Fliese, trag die m² ein und tippe auf „In den Warenkorb“.</p>';
+  } else if (s === 1) {
+    const f = (k, l, typ = 'text', w = '', extra = '') => `<label class="fk ${w}"><span>${l}</span><input data-k="${k}" type="${typ}" value="${esc(kunde[k])}" ${extra}></label>`;
+    inhalt = `<div class="formular"><label class="fk"><span>Anrede</span><select data-k="anrede">${['Herr', 'Frau', 'Familie', 'Firma'].map(a => `<option ${a === kunde.anrede ? 'selected' : ''}>${a}</option>`).join('')}</select></label>${f('vorname', 'Vorname')}${f('name', 'Nachname / Firma', 'text', '', 'list="kundenliste" autocomplete="off"')}${f('strasse', 'Straße, Hausnummer', 'text', 'breit')}${f('ort', 'PLZ und Ort', 'text', 'breit')}${f('telefon', 'Telefon', 'tel')}${f('mail', 'E-Mail', 'email')}${f('betreff', 'Bauvorhaben / Betreff', 'text', 'breit')}${f('berater', 'Berater')}<label class="fk"><span>Lieferung</span><select data-k="lief">${['Lieferung frei Baustelle', 'Abholung Lager Bornheim'].map(a => `<option ${a === opt.lief ? 'selected' : ''}>${a}</option>`).join('')}</select></label></div><datalist id="kundenliste"></datalist>
+    <div class="d-fuss"><button class="knopf" data-step="0">Zurück</button><button class="knopf an" data-step="2">Angebot ansehen</button></div>`;
+  } else {
+    inhalt = `<div class="papier">${vorschau(r)}</div><div class="d-fuss"><button class="knopf an" id="pdf">PDF erstellen</button><button class="knopf" data-step="1">Zurück</button></div><p class="netto" id="pdfmsg" style="margin:8px 0 0"></p>`;
+  }
+  $('fdlg').innerHTML = `<div class="d-wrap">${zu('fzu')}<div class="d-body">${kopf}${inhalt}</div></div>`;
+  if (s === 1) kundenVorschlaege();
+}
+
+let angebotsNr = '';
+function vorschau(r) {
+  const heute = new Date(), d = x => x.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  angebotsNr = angebotsNr || nummer();
+  const pos = angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, text: opt.lief });
+  return `${bilder?.kopf ? `<img class="bk" src="${bilder.kopf}" alt="Briefkopf">` : '<div class="brief-band" style="background:#3d3d3d;color:#fff;padding:14px 28px;text-align:right;letter-spacing:.35em;font-size:22px">WALZ</div>'}<div class="bi"><div class="badr"><div>${esc(kunde.anrede === 'Firma' ? 'Firma' : kunde.anrede)}<br>${esc([kunde.vorname, kunde.name].filter(Boolean).join(' '))}<br>${esc(kunde.strasse)}<br>${esc(kunde.ort)}</div><div class="binfo"><b>Angebot</b><span>Datum</span><span>${d(heute)}</span><span>Angebots-Nr.</span><span>${esc(angebotsNr)}</span><span>Ihr Berater</span><span>${esc(kunde.berater)}</span><span>Telefon</span><span>06348 95 95 00</span></div></div>
+  <h4>Angebot${kunde.betreff ? ': ' + esc(kunde.betreff) : ''}</h4><p>${esc(angebot.anrede(kunde))}</p><p>wir bedanken uns für Ihre Anfrage und unterbreiten Ihnen zu unseren Verkaufs-, Lieferungs- und Zahlungsbedingungen (auch unter www.marmor-walz.de/agb einsehbar) folgendes Angebot.</p>
+  <table class="btab"><thead><tr><th>Pos.</th><th>Menge</th><th>Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody>${pos.map((p, i) => `<tr><td>${i + 1}</td><td>${p.menge.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td><td>${esc(p.einheit)}</td><td><b>${esc(p.titel)}</b><br><small>${esc(p.text)}</small></td><td>${eur(p.preis)}</td><td>${eur(p.menge * p.preis)}</td></tr>`).join('')}</tbody></table>
+  <table class="bsum"><tr class="end"><td>Endsumme</td><td>${eur(r.ges)}</td></tr><tr class="kl"><td>darin enthalten 19 % MwSt.</td><td>${eur(r.ges - r.ges / MWST)}</td></tr></table>
+  <p><b>Bitte beachten Sie:</b></p><ul><li>Lieferung: ${esc(opt.lief)}.</li><li>Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. Lieferung nur in vollen Kartons.</li><li>Farb- und Strukturabweichungen zur Ausstellungsware sind herstellungsbedingt möglich.</li><li>Dieses Angebot ist gültig bis ${d(new Date(heute.getTime() + 28 * 864e5))} (vier Wochen).</li></ul>
+  <p>Wir würden uns freuen, Ihren Auftrag zu erhalten.</p><p>Freundliche Grüße<br>Marmor-Walz GmbH<br><br>${esc(kunde.berater)}</p></div>${bilder?.fuss ? `<img class="bk" src="${bilder.fuss}" alt="Fußzeile">` : ''}`;
+}
+function nummer() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `F-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
+async function kundenVorschlaege() {
+  const liste = (await db.hole('kunden')) || [];
+  const dl = $('kundenliste');
+  if (dl) dl.innerHTML = liste.map(k => `<option value="${esc(k.name)}">${esc([k.vorname, k.name, k.ort].filter(Boolean).join(' '))}</option>`).join('');
+}
+async function kundeMerken() {
+  if (!kunde.name) return;
+  const liste = ((await db.hole('kunden')) || []).filter(k => !(k.name === kunde.name && k.strasse === kunde.strasse));
+  liste.unshift({ ...kunde, betreff: '' });
+  await db.setze('kunden', liste.slice(0, 300));
+}
+
+async function pdfErstellen() {
+  const msg = $('pdfmsg');
+  if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
+  if (!kunde.name) { msg.textContent = 'Bitte zuerst den Namen des Kunden eintragen.'; opt.schritt = 1; korbZeigen(); return; }
+  const r = rechnen();
+  const blob = angebot.erstelle({ nummer: angebotsNr, datum: new Date(), kunde, berater: kunde.berater, betreff: kunde.betreff, lieferart: opt.lief,
+    positionen: angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, text: opt.lief }) }, bilder);
+  const name = `Angebot ${angebotsNr} ${[kunde.name, kunde.betreff].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  await kundeMerken();
+  const datei = new File([blob], name, { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  msg.innerHTML = `<a class="knopf" href="${url}" download="${esc(name)}">PDF speichern</a> ${navigator.canShare?.({ files: [datei] }) ? '<button class="knopf" id="teilen">Teilen / per E-Mail</button>' : ''} <a class="knopf" href="${url}" target="_blank" rel="noopener">Ansehen</a> <span id="odmsg"></span>`;
+  $('teilen')?.addEventListener('click', () => navigator.share({ files: [datei], title: name }).catch(() => {}));
+  if (await od.konto()) {
+    $('odmsg').textContent = 'Wird in OneDrive abgelegt …';
+    try { await od.angebotSpeichern(name, blob); $('odmsg').textContent = 'In OneDrive unter „MW Fliesen-Angebote“ gespeichert.'; }
+    catch (e) { $('odmsg').textContent = 'OneDrive: ' + e.message; }
+  }
+}
+
+// ---------- Nummernsuche ----------
+function nummernSuche(e) {
+  e.preventDefault();
+  const v = norm($('nr').value);
+  if (!v) return;
+  const t = T.find(x => x.nr.some(n => n.art === nrArt && norm(n.nr) === v));
+  const wort = nrArt === 'Fliese' ? 'Fliese' : 'Terrassenplatte';
+  if (t) { $('nrmsg').textContent = 'Gefunden: ' + t.s + ' ' + t.n; detail(t.id); return; }
+  const alt = (K.nummern_ohne_treffer || []).find(n => n.art === nrArt && norm(n.nr) === v);
+  if (alt) {
+    $('nrmsg').innerHTML = `<span class="altnr">Nr. ${esc(alt.nr)}: ${esc(alt.name)}${alt.serie ? ' (' + esc(alt.serie) + ')' : ''}, ${esc(alt.hersteller || '')}. Nicht in den Preislisten 2026 gefunden.</span>`;
+    $('q').value = alt.name.split(/\s+/)[0] || ''; zeigen();
+  } else $('nrmsg').textContent = `Keine ${wort} mit Nr. ${$('nr').value.trim()}.`;
+}
+
+// ---------- Einstellungen ----------
+async function einstellungen() {
+  const k = od.konfig(), kt = await od.konto();
+  $('edlg').innerHTML = `<div class="d-wrap">${zu('ezu')}<div class="d-body einst"><h2>Einstellungen</h2>
+  <h3>Microsoft-Anmeldung</h3><p>${kt ? 'Angemeldet als ' + esc(kt.name || kt.konto) : 'Nicht angemeldet.'} Der Katalog kommt aus OneDrive, Ordner „MW Fliesen-Katalog/App“.</p>
+  <div class="d-fuss">${kt ? '<button class="knopf" id="e-ab">Abmelden</button><button class="knopf an" id="e-neu">Katalog jetzt abgleichen</button>' : `<button class="knopf an" id="e-an" ${od.eingerichtet() ? '' : 'disabled'}>Bei Microsoft anmelden</button>`}</div>
+  <details ${od.eingerichtet() ? '' : 'open'}><summary>Einrichtung</summary>
+  <label>Anwendungs-ID (Client) aus Entra<input id="e-cid" value="${esc(k.clientId)}" placeholder="00000000-0000-0000-0000-000000000000"></label>
+  <label>Mandant<input id="e-man" value="${esc(k.mandant)}"></label>
+  <label>Freigabe-Link des Ordners „App“ (leer = eigenes OneDrive)<input id="e-link" value="${esc(k.ordnerLink)}" placeholder="https://marmorwalzgmbh-my.sharepoint.com/:f:/…"></label>
+  <div class="d-fuss"><button class="knopf" id="e-save">Speichern</button></div></details>
+  <h3>Katalog-Datei</h3><p>Stand: ${K ? esc(new Date(K.stand).toLocaleDateString('de-DE')) + ', ' + kurz(T.length) + ' Fliesen' : 'kein Katalog geladen'}.</p>
+  <div class="d-fuss"><label class="knopf" style="flex-direction:row;margin:0;color:var(--text)">Katalog-Datei öffnen<input type="file" id="e-datei" accept=".json,application/json" hidden></label></div>
+  <p class="beispiel">Version ${VERSION}</p></div></div>`;
+  if (!$('edlg').open) $('edlg').showModal();
+}
+
+// ---------- Laden ----------
+function vorbereiten(kat) {
+  K = kat;
+  T = kat.fliesen;
+  for (const t of T) t._q = [t.h, t.s, t.n, t.farbe, t.optik, ...t.nr.map(n => n.nr), ...t.fm.map(x => x.code)].join(' ').toLowerCase();
+}
+function status(text, warn = false) { const s = $('status'); s.textContent = text; s.classList.toggle('warn', warn); }
+function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
+const alsDataUrl = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+
+async function abgleich(laut = false) {
+  const kt = await od.konto();
+  if (!kt) return;
+  status('Abgleich mit OneDrive …');
+  try {
+    const alt = (await db.hole('katalogEtag')) || '';
+    const r = await od.holeAusApp('katalog.json', alt);
+    if (r.fehlt) { status('Keine katalog.json im OneDrive-Ordner „App“.', true); return; }
+    if (r.neu) {
+      const kat = JSON.parse(await r.blob.text());
+      await db.setze('katalog', kat); await db.setze('katalogEtag', r.etag);
+      vorbereiten(kat); zeigen(); toast('Katalog aktualisiert');
+    } else if (laut) toast('Katalog ist aktuell');
+    for (const teil of ['kopf', 'fuss']) {
+      const e = (await db.hole(teil + 'Etag')) || '';
+      const b = await od.holeAusApp(teil + '.jpg', e);
+      if (b.neu) { await db.setze(teil, await alsDataUrl(b.blob)); await db.setze(teil + 'Etag', b.etag); }
+    }
+    bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
+    status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')} · abgeglichen ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`);
+  } catch (e) {
+    if (e instanceof od.AnmeldungNoetig) status('Anmeldung abgelaufen, hier tippen zum Anmelden.', true);
+    else status('Offline oder OneDrive nicht erreichbar. Gespeicherter Katalog wird genutzt.', true);
+  }
+}
+
+function leerseite() {
+  $('inhalt').innerHTML = `<div class="leerseite"><h1>Fliesen-Katalog</h1><p>Melde dich mit deinem Firmenkonto an. Der Katalog wird dann aus OneDrive geladen und steht danach auch offline bereit.</p><div class="reihe"><button class="neu" id="l-an" ${od.eingerichtet() ? '' : 'disabled'}>Bei Microsoft anmelden</button><button class="knopf" id="l-einst">Einstellungen</button></div>${od.eingerichtet() ? '' : '<p class="netto" style="margin-top:16px">Zuerst in den Einstellungen die Anwendungs-ID eintragen (einmalig).</p>'}</div>`;
+  status('Kein Katalog geladen');
+}
+
+async function start() {
+  const r = await od.nachAnmeldung();
+  if (r && r !== 'ok') toast(r);
+  const gespeichert = await db.hole('korb');
+  if (gespeichert) { korb = gespeichert.korb || []; Object.assign(opt, gespeichert.opt || {}, { schritt: 0 }); kunde = { ...kunde, ...(gespeichert.kunde || {}) }; }
+  const kt = await od.konto();
+  if (kt && !kunde.berater) kunde.berater = kt.name || '';
+  bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
+  const kat = await db.hole('katalog');
+  if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; }
+  else leerseite();
+  if (kt) abgleich();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); });
+}
+
+// ---------- Ereignisse ----------
+document.addEventListener('click', async e => {
+  const c = e.target.closest('.chip');
+  if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
+  const k = e.target.closest('.karte');
+  if (k) { detail(k.dataset.id); return; }
+  const id = e.target.closest('button,label')?.id;
+  if (id === 'reset' || id === 'reset2') { FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
+  else if (id === 'mehr') { anzahl += SEITE; liste(); }
+  else if (id === 'auf-f') document.body.classList.add('fo');
+  else if (id === 'zu-f') document.body.classList.remove('fo');
+  else if (id === 'ek-t') { const o = document.body.classList.toggle('ohne-ek'); $('ek-t').textContent = o ? 'EK ausgeblendet' : 'EK sichtbar'; $('ek-t').classList.toggle('an', o); }
+  else if (id === 'fr-auf') { if (!K) return; opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
+  else if (id === 'status') { (await od.konto()) ? abgleich(true) : einstellungen(); }
+  else if (id === 'l-an' || id === 'e-an') od.anmelden();
+  else if (id === 'l-einst') einstellungen();
+  else if (id === 'e-ab') { await od.abmelden(); einstellungen(); status('Abgemeldet'); }
+  else if (id === 'e-neu') { await db.setze('katalogEtag', ''); abgleich(true); }
+  else if (id === 'e-save') { od.setzeKonfig({ clientId: $('e-cid').value, mandant: $('e-man').value, ordnerLink: $('e-link').value }); toast('Gespeichert'); einstellungen(); if (!K) leerseite(); }
+  else if (id === 'ezu') $('edlg').close();
+});
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.f')) d.open ? offen.add(d.dataset.k) : offen.delete(d.dataset.k); }, true);
+document.addEventListener('change', async e => {
+  if (e.target.id === 'sort') { anzahl = SEITE; liste(); }
+  if (e.target.id === 'e-datei' && e.target.files[0]) {
+    try { const kat = JSON.parse(await e.target.files[0].text()); if (!kat.fliesen) throw new Error(); await db.setze('katalog', kat); vorbereiten(kat); zeigen(); toast('Katalog geladen'); $('edlg').close(); }
+    catch { toast('Das ist keine Katalog-Datei.'); }
+  }
+});
+['q', 'pmin', 'pmax'].forEach(i => $(i).addEventListener('input', () => K && zeigen()));
+$('nrf').addEventListener('submit', e => K && nummernSuche(e));
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  nrArt = b.dataset.art;
+  document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('an', x === b));
+  $('nr').placeholder = nrArt === 'Fliese' ? 'z. B. W12' : 'z. B. 7';
+  $('nrmsg').textContent = nrArt === 'Fliese' ? 'Wand W…, Ständer S…, Ausstellung z. B. 11 F' : 'Nummer der Terrassenplatte';
+  $('nr').focus();
+}));
+
+$('dlg').addEventListener('click', e => {
+  if (e.target === $('dlg') || e.target.closest('#dzu')) { $('dlg').close(); return; }
+  const a = e.target.closest('.inkorb');
+  if (a) {
+    const id = $('dlg').dataset.id, i = +a.dataset.i, inp = $('dlg').querySelector(`.mq[data-i="${i}"]`);
+    const m2 = Math.max(0.01, parseFloat((inp.value || '').replace(',', '.')) || 10);
+    const k = korb.find(x => x.id === id && x.i === i);
+    k ? k.m2 = Math.round((k.m2 + m2) * 100) / 100 : korb.push({ id, i, m2 });
+    a.textContent = '✓ ' + m2.toLocaleString('de-DE') + ' m²'; a.classList.add('drin'); inp.value = '';
+    angebotsNr = ''; korbSpeichern();
+  }
+  if (e.target.closest('#d-fr')) { $('dlg').close(); opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
+});
+$('fdlg').addEventListener('click', e => {
+  if (e.target === $('fdlg') || e.target.closest('#fzu')) { $('fdlg').close(); return; }
+  const w = e.target.closest('[data-weg]');
+  if (w) { korb.splice(+w.dataset.weg, 1); angebotsNr = ''; korbSpeichern(); korbZeigen(); return; }
+  const st = e.target.closest('[data-step]');
+  if (st && !st.disabled) { opt.schritt = +st.dataset.step; korbZeigen(); $('fdlg').querySelector('.d-body').scrollTop = 0; return; }
+  if (e.target.closest('#leeren')) { korb = []; opt.frBetrag = null; angebotsNr = ''; korbSpeichern(); korbZeigen(); }
+  if (e.target.closest('#pdf')) pdfErstellen();
+});
+$('fdlg').addEventListener('change', async e => {
+  const g = e.target;
+  if (g.id === 'o-zeit') opt.zeit = g.checked; else if (g.id === 'o-avis') opt.avis = g.checked; else if (g.id === 'o-fa') opt.frMit = g.checked;
+  else if (g.id === 'o-fb') opt.frBetrag = parseFloat(g.value) || 0; else if (g.id === 'tz') opt.treibstoff = parseFloat(g.value) || 0;
+  else if (g.dataset.n != null) { korb[+g.dataset.n].m2 = Math.max(0, parseFloat(g.value) || 0); opt.frBetrag = null; }
+  else if (g.dataset.k === 'lief') opt.lief = g.value;
+  else if (g.dataset.k) {
+    kunde[g.dataset.k] = g.value;
+    const alt = g.dataset.k === 'name' && ((await db.hole('kunden')) || []).find(k => k.name === g.value && k.strasse !== kunde.strasse);
+    korbSpeichern();
+    if (alt) { kunde = { ...alt, betreff: kunde.betreff, berater: kunde.berater || alt.berater }; setTimeout(korbZeigen); }
+    return;
+  } else return;
+  korbSpeichern(); setTimeout(korbZeigen);
+});
+
+start();
