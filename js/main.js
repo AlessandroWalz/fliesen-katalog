@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.9';
+export const VERSION = '1.0.10';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -88,20 +88,35 @@ function facets() {
 const best = t => t.fm.filter(fmOk).sort((a, b) => a.vk - b.vk)[0];
 const marge = x => (x.vk / MWST - x.ek) / (x.vk / MWST);
 
+// Reihenfolge der Hersteller in der Trefferliste
+const H_ORDNUNG = ['Ariostea', 'Mirage', 'Gazzini', 'Keope'];
+const hRang = h => { const i = H_ORDNUNG.indexOf(h); return i < 0 ? 99 : i; };
+
 function liste() {
   const r = T.filter(t => passt(t));
   const s = $('sort')?.value || 'name';
-  r.sort((a, b) => s === 'vk' ? best(a).vk - best(b).vk : s === 'vkd' ? best(b).vk - best(a).vk : s === 'marge' ? marge(best(b)) - marge(best(a))
-    : s === 'hst' ? a.h.localeCompare(b.h) || a.s.localeCompare(b.s) || a.n.localeCompare(b.n) : (a.s + a.n).localeCompare(b.s + b.n, 'de'));
+  r.sort((a, b) => hRang(a.h) - hRang(b.h) || a.h.localeCompare(b.h) || innen(a, b));
+  function innen(a, b) { return s === 'vk' ? best(a).vk - best(b).vk : s === 'vkd' ? best(b).vk - best(a).vk : s === 'marge' ? marge(best(b)) - marge(best(a))
+    : s === 'hst' ? a.h.localeCompare(b.h) || a.s.localeCompare(b.s) || a.n.localeCompare(b.n) : (a.s + a.n).localeCompare(b.s + b.n, 'de'); }
   const ak = FAC.flatMap(([k]) => [...sel[k]].map(v => `<button class="chip" data-k="${k}" data-v="${esc(v)}">${esc(v)} ✕</button>`));
   const hs = [...sel.h], q = $('q').value.trim();
   const titel = hs.length === 1 ? hs[0] : q ? 'Suche: ' + q : sel.art.size === 1 ? (sel.art.has('Fliese') ? 'Fliesen' : 'Terrassenplatten') : 'Alle Fliesen';
   $('inhalt').innerHTML = `<h1>${esc(titel)}</h1><div class="aktiv-f">${ak.join('')}</div>
-  <div class="leiste"><span>${r.length === 1 ? '1 Fliese' : kurz(r.length) + ' Fliesen'}</span><span style="flex:1"></span><label>Sortieren <select id="sort">${[['name', 'Name'], ['hst', 'Hersteller'], ['vk', 'VK aufsteigend'], ['vkd', 'VK absteigend'], ['marge', 'Marge']].map(([v, l]) => `<option value="${v}" ${v === s ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
-  <div class="karten">${r.slice(0, anzahl).map(karte).join('')}</div>
+  <div class="leiste"><span>${r.length === 1 ? '1 Fliese' : kurz(r.length) + ' Fliesen'}</span><span style="flex:1"></span><label>Sortieren <select id="sort">${[['name', 'Name'], ['vk', 'VK aufsteigend'], ['vkd', 'VK absteigend'], ['marge', 'Marge']].map(([v, l]) => `<option value="${v}" ${v === s ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+  ${gruppen(r.slice(0, anzahl), r)}
   ${r.length > anzahl ? `<div class="mehr"><button class="knopf" id="mehr">Weitere ${kurz(Math.min(SEITE, r.length - anzahl))} anzeigen</button></div>` : ''}
   ${r.length ? '' : '<p class="leer">Keine Fliese passt zu Suche und Filtern. <button class="knopf" id="reset2">Filter zurücksetzen</button></p>'}
   <p class="beispiel">Preisstand: ${esc(Object.entries(K.quellen || {}).map(([h, q]) => h + ' ' + q).join(' · '))}. Katalog vom ${esc(new Date(K.stand).toLocaleDateString('de-DE'))}.</p>`;
+}
+
+// Treffer je Hersteller mit Überschrift
+function gruppen(sicht, alle) {
+  const n = {}; for (const t of alle) n[t.h] = (n[t.h] || 0) + 1;
+  const out = []; let h = null, buf = [];
+  const zu = () => { if (h) out.push(`<h2 class="h-gruppe">${esc(h)} <span>${kurz(n[h])}</span></h2><div class="karten">${buf.join('')}</div>`); };
+  for (const t of sicht) { if (t.h !== h) { zu(); h = t.h; buf = []; } buf.push(karte(t)); }
+  zu();
+  return out.join('');
 }
 
 function karte(t) {

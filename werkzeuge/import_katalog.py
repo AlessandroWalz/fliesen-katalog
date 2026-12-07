@@ -228,6 +228,8 @@ def gruppieren(zeilen: list[dict]) -> list[dict]:
             t["fm"][-1]["platte"] = True
     out = []
     for t in fliesen.values():
+        # Gazzini-Namen enthalten einzelne Punkte als Platzhalter ("Beige . R11"), die weg
+        t["n"] = re.sub(r"\s+", " ", re.sub(r"(^|\s)\.(?=\s|$)", " ", t["n"])).strip()
         t["fm"].sort(key=lambda x: (x["st"], [float(p.replace(",", ".")) for p in re.findall(r"[\d,]+", x["f"])][::-1], x["ob"]))
         if all(x["st"] >= 18 for x in t["fm"]):
             t["art"] = "Terrasse"
