@@ -7,12 +7,13 @@
 //   Angebote speichert jeder in seinem eigenen OneDrive unter "MW Fliesen-Angebote".
 import * as db from './db.js';
 
-const STANDARD_CLIENT_ID = ''; // nach der App-Registrierung hier eintragen (oder in den Einstellungen)
-const STANDARD_MANDANT = 'marmor-walz.de';
+const STANDARD_CLIENT_ID = 'f915e2f6-a203-41f0-b6a5-1d0e52992763'; // eigene App-Registrierung "Fliesen-Katalog"
+const STANDARD_MANDANT = '586aecc4-f8fb-4744-83e2-8b223bcc75bf';
 const STANDARD_ORDNER_LINK = ''; // Freigabe-Link des Ordners "MW Fliesen-Katalog/App" (für alle Mitarbeiter)
 const EIGENER_ORDNER = 'MW Fliesen-Katalog/App';
 const ANGEBOTE = 'MW Fliesen-Angebote';
-const SCOPES = 'offline_access User.Read Files.ReadWrite.All';
+// .default = alle vom Admin freigegebenen Rechte (Files.ReadWrite, später ggf. Files.Read.All für den geteilten Katalog)
+const SCOPES = 'https://graph.microsoft.com/.default offline_access';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
 export const konfig = () => ({

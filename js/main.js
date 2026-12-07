@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
