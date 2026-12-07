@@ -141,6 +141,6 @@ export function positionen(korb, fracht) {
     text: [`${p.fm.f} cm, ${String(p.fm.st).replace('.', ',')} mm${p.fm.st >= 18 ? ' (2 cm)' : ''}`, p.fm.ob, p.fm.r,
       p.t.nr?.length ? 'Ausstellung Nr. ' + p.t.nr.map(n => n.nr).join(', ') : '', p.fm.code ? 'Art.-Nr. ' + p.fm.code : ''].filter(Boolean).join(', '),
   }));
-  if (fracht?.mit && fracht.betrag > 0) pos.push({ menge: 1, einheit: 'psch', preis: fracht.betrag, titel: 'Fracht', text: fracht.text || '' });
+  if (fracht?.mit && fracht.betrag > 0) pos.push({ menge: 1, einheit: 'psch', preis: fracht.betrag, titel: fracht.titel || 'Fracht', text: fracht.text || '' });
   return pos;
 }

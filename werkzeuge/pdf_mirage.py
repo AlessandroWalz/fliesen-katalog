@@ -78,7 +78,19 @@ def seite(p):
             serie = "?"
         fa, fb = FORMAT.match(h["text"]).groups()
         out.append(dict(serie=serie, name=name, f=cm(fa, fb), st=st, ob=" ".join(ob_t), art=lab["text"], preis=zahl(pr["text"]),
-                        kx=round(h["xm"]), top=round(top)))
+                        kx=round(h["xm"]), ktop=round(h["top"]), top=round(top)))
+    # Verpackung: Zeilen "mq/scatola" und "Kg/scatola" unter der Tabelle, Werte je Formatspalte
+    pack = {}
+    for lab in [w for w in ws if w["text"].lower() in ("mq/scatola", "kg/scatola", "pz/scatola")]:
+        feld = {"mq/scatola": "m2krt", "kg/scatola": "kgkrt", "pz/scatola": "stkrt"}[lab["text"].lower()]
+        for v in ws:
+            if abs(v["top"] - lab["top"]) < 3 and v["x0"] > lab["x1"] + 20 and re.match(r"^\d+(,\d+)?$", v["text"]):
+                k = [h for h in kopf if h["top"] < lab["top"] and abs(h["xm"] - v["xm"]) < 40]
+                if k:
+                    h = max(k, key=lambda w: w["top"])
+                    pack.setdefault((round(h["xm"]), round(h["top"])), {})[feld] = zahl(v["text"])
+    for z in out:
+        z.update(pack.get((z["kx"], z["ktop"]), {}))
     return out
 
 
@@ -98,6 +110,9 @@ def main(src, ziel):
         name, code = (m.group(1), m.group(2).replace(" ", "")) if m else (z["name"], "")
         key = (z["seite"], z["serie"], name, z["f"], z["st"], z["ob"], z["kx"])
         g = gruppen.setdefault(key, dict(serie=z["serie"], name=name, code=code, f=z["f"], st=z["st"], ob=z["ob"]))
+        for feld in ("m2krt", "kgkrt", "stkrt"):
+            if z.get(feld):
+                g[feld] = z[feld]
         g[z["art"]] = z["preis"]
     # Serie über das Farbkürzel (z. B. QR02 -> Quarziti 2.0) absichern
     bekannt = ["ELYSIAN TRAVERTINI", "QUARZITI 2.0", "JEWELS 2.0", "NAU 2.0", "NA.ME", "CLAY", "DIJON", "EASYWAY", "ELYSIAN",
@@ -125,6 +140,13 @@ def main(src, ziel):
             g["serie"] = treffer[0] if treffer else g["serie"]
     out = []
     for g in gruppen.values():
+        # fehlt m²/Karton: aus Stück/Karton rechnen, Großformate werden je Platte verkauft
+        a, b = (float(v.replace(",", ".")) for v in g["f"].split("×"))
+        if not g.get("m2krt"):
+            if g.get("stkrt"):
+                g["m2krt"] = round(g["stkrt"] * a * b / 10000, 3)
+            elif a * b >= 120 * 240:
+                g["m2krt"], g["platte"] = round(a * b / 10000, 3), True
         s, p = g.get("S"), g.get("P")
         lp = s or p
         if not lp or not g["st"] or not g["code"] or g["serie"] in ("?",) or "NAT R10" in g["serie"].upper():
@@ -134,7 +156,8 @@ def main(src, ziel):
         out.append(dict(h="Mirage", s=serie, n=g["name"].title(), code=g["code"] + "-" + g["f"] + "-" + str(g["st"]) + "-" + "".join(ob_k),
                         f=g["f"], st=g["st"], ob=", ".join(OB.get(o, o) for o in ob_k) or "matt", ob_orig=g["ob"], lp=lp,
                         ek=round(lp * FAKTOR, 2), ek_pal=round(p * FAKTOR, 2) if p else None,
-                        ek_regel=k["regel"], m2krt=None, kgkrt=None, m2pal=None, kgm2=None,
+                        ek_regel=k["regel"], m2krt=g.get("m2krt"), platte=g.get("platte", False), kgkrt=g.get("kgkrt"), m2pal=None,
+                        kgm2=round(g["kgkrt"] / g["m2krt"], 2) if g.get("kgkrt") and g.get("m2krt") else None,
                         ab="Sassuolo", bild=None, pdf=None, text=g["ob"]))
     json.dump(out, open(ziel, "w"), ensure_ascii=False)
     print(len(roh), "Preise,", len(out), "Mirage-Formate,", len({(o["s"], o["n"]) for o in out}), "Farben")

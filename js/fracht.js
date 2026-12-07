@@ -21,20 +21,47 @@ export function berechne(pos, tarif, opt = {}) {
   const kgS = sas.reduce((a, p) => a + p.kg, 0), kgV = vet.reduce((a, p) => a + p.kg, 0);
   const zeilen = [];
   if (sas.length) {
-    zeilen.push({ text: `Rieder: ${kurz(kgS)} kg × ${eur(r.tonne)}/t`, betrag: kgS / 1000 * r.tonne });
-    if (tz) zeilen.push({ text: `Treibstoffzuschlag ${eur(tz)}/t`, betrag: kgS / 1000 * tz });
+    // Mindestverrechnung je Lieferung (z. B. 3 t): darunter wird das Mindestgewicht berechnet
+    const kgB = Math.max(kgS, r.mindest_kg || 0), mind = kgB > kgS;
+    zeilen.push({ text: `Rieder: ${kurz(kgS)} kg${mind ? `, berechnet Mindestmenge ${kurz(kgB)} kg` : ''} × ${eur(r.tonne)}/t`, betrag: kgB / 1000 * r.tonne });
+    if (tz) zeilen.push({ text: `Treibstoffzuschlag ${eur(tz)}/t`, betrag: kgB / 1000 * tz });
     const stellen = {};
     for (const p of sas) stellen[p.hersteller] = (stellen[p.hersteller] || 0) + p.kg;
     for (const [h, kg] of Object.entries(stellen)) zeilen.push({ text: `Ladestelle ${h} (${kurz(kg)} kg)`, betrag: stufe(r.ladestelle, kg) });
     if (opt.zeitfenster) zeilen.push({ text: 'Zeitfensterbuchung', betrag: r.zeitfenster });
+    if (opt.pavullo && r.pavullo) zeilen.push({ text: 'Anfahrt Pavullo (Mirage)', betrag: r.pavullo });
   }
   if (vet.length) {
     const frei = kgV >= v.frei_ab;
     zeilen.push({ text: `Ab Vetschau ${kurz(kgV)} kg${frei ? ` (${freiText})` : ''}`, betrag: frei ? 0 : stufe(v.stufen, kgV) });
     if (opt.avis) zeilen.push({ text: 'Avisierung Vetschau', betrag: v.avis });
   }
+  // Verpackung (Kisten/Gestelle der Hersteller), je Position, Farben nicht gemischt
+  for (const p of pos) if (p.verp) zeilen.push({ text: p.verp.text, betrag: p.verp.betrag, verp: true });
   const summe = zeilen.reduce((a, z) => a + z.betrag, 0);
-  return { zeilen, summe: Math.round(summe * 100) / 100, kg: kgS + kgV, kgSassuolo: kgS, kgVetschau: kgV };
+  return { verpackung: zeilen.some(z => z.verp), zeilen, summe: Math.round(summe * 100) / 100, kg: kgS + kgV, kgSassuolo: kgS, kgVetschau: kgV };
+}
+
+// Günstigste Verpackung für eine Position: Regeln aus katalog.verpackung
+// Regel: { h, f?: [Formate], st?: [Stärken], flaeche_min?, flaeche_max? (m² je Platte), name, preis, m2? (m² je Kiste, sonst Palettenmenge), je_platte?, max_platten?, annahme? }
+export function verpackung(regeln, h, fm, m2, nenn = f => f) {
+  if (!regeln || !m2) return null;
+  const [a, b] = String(fm.f).split('×').map(x => parseFloat(x.replace(',', '.')));
+  const platte = a * b / 10000;
+  const passend = regeln.filter(r => r.h === h
+    && (!r.f || r.f.includes(nenn(fm.f))) && (!r.st || r.st.includes(fm.st))
+    && (r.flaeche_min == null || platte >= r.flaeche_min) && (r.flaeche_max == null || platte < r.flaeche_max));
+  let best = null;
+  for (const r of passend) {
+    const inhalt = r.max_platten ? r.max_platten * platte : (r.m2 || fm.m2pal);
+    if (!inhalt) continue;
+    const n = Math.ceil(m2 / inhalt - 1e-6);
+    const platten = Math.ceil(m2 / platte - 1e-6);
+    const betrag = n * r.preis + (r.je_platte ? r.je_platte * platten : 0);
+    if (!best || betrag < best.betrag) best = { n, betrag, r };
+  }
+  if (!best || !best.betrag) return null;
+  return { betrag: best.betrag, annahme: !!best.r.annahme, text: `Verpackung ${h} ${fm.f}: ${best.n}× ${best.r.name}${best.r.annahme ? ' (Annahme)' : ''}` };
 }
 
 export const eur = v => (Number(v) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';

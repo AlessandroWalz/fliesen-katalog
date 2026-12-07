@@ -224,6 +224,8 @@ def gruppieren(zeilen: list[dict]) -> list[dict]:
         t["fm"].append(dict(code=z["code"], f=z["f"], st=z["st"], ob=z["ob"], r=rutsch(z["text"] + " " + z["ob_orig"]),
                             vk=r2(vk), lp=z["lp"], ek=z["ek"], ek_pal=z["ek_pal"], regel=z["ek_regel"],
                             kgm2=z["kgm2"], m2krt=z["m2krt"], m2pal=z["m2pal"], ab=z["ab"]))
+        if z.get("platte"):
+            t["fm"][-1]["platte"] = True
     out = []
     for t in fliesen.values():
         t["fm"].sort(key=lambda x: (x["st"], [float(p.replace(",", ".")) for p in re.findall(r"[\d,]+", x["f"])][::-1], x["ob"]))
@@ -250,7 +252,7 @@ def main(roh: Path, ziel: Path):
         "Gazzini": "LISTINO 2026 NEU 24.08.2026, Nettoliste DE-AT 24.08.2026",
         "Keope": "Smart-Liste 04/2026, Contract/K2/Premium Nettopreise 2026",
         "Mirage": "Listino prezzi 2026 ab 01.04.2026, Konditionen 2026",
-    }, fracht=KOND["fracht"], nummern_ohne_treffer=bericht["offen"], fliesen=fliesen)
+    }, fracht=KOND["fracht"], verpackung=KOND.get("verpackung", []), nummern_ohne_treffer=bericht["offen"], fliesen=fliesen)
     ziel.write_text(json.dumps(katalog, ensure_ascii=False, separators=(",", ":")))
     print(f"{len(fliesen)} Fliesen, {sum(len(t['fm']) for t in fliesen)} Formate -> {ziel}")
     print(f"Nummern zugeordnet: {bericht['ok']}, ohne Treffer: {len(bericht['offen'])}")

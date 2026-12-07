@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.8';
+export const VERSION = '1.0.9';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -111,6 +111,11 @@ function karte(t) {
 
 function zeigen() { anzahl = SEITE; facets(); liste(); }
 
+// Menge auf volle Kartons (bzw. Platten) aufrunden
+const aufKarton = (fm, m2) => fm.m2krt ? Math.round(Math.ceil(m2 / fm.m2krt - 1e-6) * fm.m2krt * 100) / 100 : Math.round(m2 * 100) / 100;
+const kartons = (fm, m2) => fm.m2krt ? Math.round(m2 / fm.m2krt) : null;
+const einheit = fm => fm.platte ? 'Platte' : 'Karton';
+
 // ---------- Detail ----------
 const zu = id => `<button class="zu" id="${id}" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
 function detail(id) {
@@ -130,7 +135,7 @@ function detail(id) {
 const STEPS = ['Warenkorb', 'Kunde', 'Angebot'];
 function rechnen() {
   const pos = korb.map(k => { const t = T.find(x => x.id === k.id); const fm = t?.fm[k.i]; return t && fm ? { ...k, t, fm, kg: k.m2 * fracht.kgJeM2(fm), sum: k.m2 * fm.vk } : null; }).filter(Boolean);
-  const fr = fracht.berechne(pos.map(p => ({ hersteller: p.t.h, ab: p.fm.ab, kg: p.kg })), K.fracht, { zeitfenster: opt.zeit, avis: opt.avis, treibstoff: opt.treibstoff ?? undefined });
+  const fr = fracht.berechne(pos.map(p => ({ hersteller: p.t.h, ab: p.fm.ab, kg: p.kg, verp: fracht.verpackung(K.verpackung, p.t.h, p.fm, p.m2, nennFormat) })), K.fracht, { zeitfenster: opt.zeit, avis: opt.avis, pavullo: opt.pavullo, treibstoff: opt.treibstoff ?? undefined });
   const frVK = opt.frBetrag != null ? opt.frBetrag : Math.ceil(fr.summe * MWST);
   const ware = pos.reduce((a, p) => a + p.sum, 0), m2 = pos.reduce((a, p) => a + p.m2, 0);
   const ek = pos.reduce((a, p) => a + p.m2 * p.fm.ek, 0) + fr.summe;
@@ -144,9 +149,9 @@ function korbZeigen() {
   const kopf = `<h2>Angebot erstellen</h2><div class="steps">${STEPS.map((n, i) => `<button data-step="${i}" class="${i === s ? 'an' : ''}" ${i > 0 && !korb.length ? 'disabled' : ''}>${i + 1}. ${n}</button>`).join('')}</div>`;
   let inhalt = '';
   if (s === 0) {
-    inhalt = r.pos.length ? `<table class="fpos"><thead><tr><th>Fliese</th><th>Format</th><th class="r">m²</th><th class="r">VK/m²</th><th class="r">Summe</th><th></th></tr></thead><tbody>${r.pos.map((p, n) => `<tr><td>${esc(p.t.s)} ${esc(p.t.n)}<br><span class="netto" style="margin:0">${esc(p.t.h)}${p.t.nr.length ? ' · ' + esc(nrText(p.t)) : ''}${p.fm.ab === 'Vetschau' ? ' · ab Vetschau' : ''}</span></td><td>${esc(p.fm.f)} · ${mm(p.fm.st)}${p.fm.m2krt ? `<span class="ekr">${String(p.fm.m2krt).replace('.', ',')} m²/Karton</span>` : ''}</td><td class="r"><input type="number" min="0" step="0.01" inputmode="decimal" value="${p.m2}" data-n="${n}" aria-label="m²"></td><td class="r">${eur(p.fm.vk)}</td><td class="r"><b>${eur(p.sum)}</b></td><td class="r"><button class="add" data-weg="${n}" title="Entfernen" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>
-    <div class="fsum"><p class="lbl2">Fracht (unser EK, netto) · ${kurz(r.fr.kg)} kg${r.pos.some(p => fracht.geschaetzt(p.fm)) ? ' (Gewicht teils geschätzt)' : ''}</p><table><tbody>${r.fr.zeilen.map(z => `<tr><td>${esc(z.text)}</td><td class="r">${eur(z.betrag)}</td></tr>`).join('')}</tbody></table><div class="tot"><span>Fracht netto</span><span>${eur(r.fr.summe)}</span></div>
-    <div class="fopt"><label><input type="checkbox" id="o-zeit" ${opt.zeit ? 'checked' : ''}> Zeitfenster Rieder (+${eur(K.fracht.rieder.zeitfenster)})</label><label><input type="checkbox" id="o-avis" ${opt.avis ? 'checked' : ''}> Avisierung Vetschau (+${eur(K.fracht.vetschau.avis)})</label><label>Treibstoff <input type="number" id="tz" step="0.5" value="${opt.treibstoff ?? K.fracht.rieder.treibstoff}"> €/t</label></div>
+    inhalt = r.pos.length ? `<table class="fpos"><thead><tr><th>Fliese</th><th>Format</th><th class="r">m²</th><th class="r">VK/m²</th><th class="r">Summe</th><th></th></tr></thead><tbody>${r.pos.map((p, n) => `<tr><td>${esc(p.t.s)} ${esc(p.t.n)}<br><span class="netto" style="margin:0">${esc(p.t.h)}${p.t.nr.length ? ' · ' + esc(nrText(p.t)) : ''}${p.fm.ab === 'Vetschau' ? ' · ab Vetschau' : ''}</span></td><td>${esc(p.fm.f)} · ${mm(p.fm.st)}${p.fm.m2krt ? `<span class="ekr">${kartons(p.fm, p.m2)} ${einheit(p.fm)}${kartons(p.fm, p.m2) === 1 ? '' : (p.fm.platte ? 'n' : 's')} à ${String(p.fm.m2krt).replace('.', ',')} m²</span>` : '<span class="ekr">Kartongröße fehlt, nicht gerundet</span>'}</td><td class="r"><input type="number" min="0" step="0.01" inputmode="decimal" value="${p.m2}" data-n="${n}" aria-label="m²"></td><td class="r">${eur(p.fm.vk)}</td><td class="r"><b>${eur(p.sum)}</b></td><td class="r"><button class="add" data-weg="${n}" title="Entfernen" aria-label="Entfernen">✕</button></td></tr>`).join('')}</tbody></table>
+    <div class="fsum"><p class="lbl2">${r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht'} (unser EK, netto) · ${kurz(r.fr.kg)} kg${r.pos.some(p => fracht.geschaetzt(p.fm)) ? ' (Gewicht teils geschätzt)' : ''}</p><table><tbody>${r.fr.zeilen.map(z => `<tr><td>${esc(z.text)}</td><td class="r">${eur(z.betrag)}</td></tr>`).join('')}</tbody></table><div class="tot"><span>Fracht netto</span><span>${eur(r.fr.summe)}</span></div>
+    <div class="fopt"><label><input type="checkbox" id="o-zeit" ${opt.zeit ? 'checked' : ''}> Zeitfenster Rieder (+${eur(K.fracht.rieder.zeitfenster)})</label><label><input type="checkbox" id="o-avis" ${opt.avis ? 'checked' : ''}> Avisierung Vetschau (+${eur(K.fracht.vetschau.avis)})</label>${K.fracht.rieder.pavullo ? `<label><input type="checkbox" id="o-pav" ${opt.pavullo ? 'checked' : ''}> Anfahrt Pavullo, Mirage (+${eur(K.fracht.rieder.pavullo)})</label>` : ''}<label>Treibstoff <input type="number" id="tz" step="0.5" value="${opt.treibstoff ?? K.fracht.rieder.treibstoff}"> €/t</label></div>
     <div class="fopt"><label><input type="checkbox" id="o-fa" ${opt.frMit ? 'checked' : ''}> Fracht ins Angebot als</label><label><input type="number" id="o-fb" step="1" value="${r.frVK}"> € brutto</label></div></div>
     <div class="fsum"><div class="tot"><span>Angebotssumme brutto</span><span>${eur(r.ges)}</span></div><p class="m" style="margin:4px 0 0">${kurz(r.m2)} m² Ware ${eur(r.ware)}${opt.frMit ? ` + Fracht ${eur(r.frVK)}` : ''}<span class="ek"> · Marge ca. ${r.ges ? Math.round((r.ges / MWST - r.ek) / (r.ges / MWST) * 100) : 0} %</span></p></div>
     <div class="d-fuss"><button class="knopf an" data-step="1">Weiter zu den Kundendaten</button><button class="knopf" id="leeren">Warenkorb leeren</button></div>`
@@ -166,7 +171,7 @@ let angebotsNr = '';
 function vorschau(r) {
   const heute = new Date(), d = x => x.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
   angebotsNr = angebotsNr || nummer();
-  const pos = angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, text: opt.lief });
+  const pos = angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, text: opt.lief, titel: r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht' });
   return `${bilder?.kopf ? `<img class="bk" src="${bilder.kopf}" alt="Briefkopf">` : '<div class="brief-band" style="background:#3d3d3d;color:#fff;padding:14px 28px;text-align:right;letter-spacing:.35em;font-size:22px">WALZ</div>'}<div class="bi"><div class="badr"><div>${esc(kunde.anrede === 'Firma' ? 'Firma' : kunde.anrede)}<br>${esc([kunde.vorname, kunde.name].filter(Boolean).join(' '))}<br>${esc(kunde.strasse)}<br>${esc(kunde.ort)}</div><div class="binfo"><b>Angebot</b><span>Datum</span><span>${d(heute)}</span><span>Angebots-Nr.</span><span>${esc(angebotsNr)}</span><span>Ihr Berater</span><span>${esc(kunde.berater)}</span><span>Telefon</span><span>06348 95 95 00</span></div></div>
   <h4>Angebot${kunde.betreff ? ': ' + esc(kunde.betreff) : ''}</h4><p>${esc(angebot.anrede(kunde))}</p><p>wir bedanken uns für Ihre Anfrage und unterbreiten Ihnen zu unseren Verkaufs-, Lieferungs- und Zahlungsbedingungen (auch unter www.marmor-walz.de/agb einsehbar) folgendes Angebot.</p>
   <table class="btab"><thead><tr><th>Pos.</th><th>Menge</th><th>Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody>${pos.map((p, i) => `<tr><td>${i + 1}</td><td>${p.menge.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td><td>${esc(p.einheit)}</td><td><b>${esc(p.titel)}</b><br><small>${esc(p.text)}</small></td><td>${eur(p.preis)}</td><td>${eur(p.menge * p.preis)}</td></tr>`).join('')}</tbody></table>
@@ -197,7 +202,7 @@ async function pdfErstellen() {
   if (!kunde.name) { msg.textContent = 'Bitte zuerst den Namen des Kunden eintragen.'; opt.schritt = 1; korbZeigen(); return; }
   const r = rechnen();
   const blob = angebot.erstelle({ nummer: angebotsNr, datum: new Date(), kunde, berater: kunde.berater, betreff: kunde.betreff, lieferart: opt.lief,
-    positionen: angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, text: opt.lief }) }, bilder);
+    positionen: angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, text: opt.lief, titel: r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht' }) }, bilder);
   const name = `Angebot ${angebotsNr} ${[kunde.name, kunde.betreff].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
   await kundeMerken();
   const datei = new File([blob], name, { type: 'application/pdf' });
@@ -354,8 +359,10 @@ $('dlg').addEventListener('click', e => {
     const id = $('dlg').dataset.id, i = +a.dataset.i, inp = $('dlg').querySelector(`.mq[data-i="${i}"]`);
     const m2 = Math.max(0.01, parseFloat((inp.value || '').replace(',', '.')) || 10);
     const k = korb.find(x => x.id === id && x.i === i);
-    k ? k.m2 = Math.round((k.m2 + m2) * 100) / 100 : korb.push({ id, i, m2 });
-    a.textContent = '✓ ' + m2.toLocaleString('de-DE') + ' m²'; a.classList.add('drin'); inp.value = '';
+    const fm = T.find(x => x.id === id).fm[i];
+    if (k) k.m2 = aufKarton(fm, k.m2 + m2); else korb.push({ id, i, m2: aufKarton(fm, m2) });
+    const neu = (k || korb[korb.length - 1]).m2;
+    a.textContent = '✓ ' + neu.toLocaleString('de-DE') + ' m²'; a.classList.add('drin'); inp.value = '';
     angebotsNr = ''; korbSpeichern();
   }
   if (e.target.closest('#d-fr')) { $('dlg').close(); opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
@@ -371,9 +378,9 @@ $('fdlg').addEventListener('click', e => {
 });
 $('fdlg').addEventListener('change', async e => {
   const g = e.target;
-  if (g.id === 'o-zeit') opt.zeit = g.checked; else if (g.id === 'o-avis') opt.avis = g.checked; else if (g.id === 'o-fa') opt.frMit = g.checked;
+  if (g.id === 'o-pav') opt.pavullo = g.checked; else if (g.id === 'o-zeit') opt.zeit = g.checked; else if (g.id === 'o-avis') opt.avis = g.checked; else if (g.id === 'o-fa') opt.frMit = g.checked;
   else if (g.id === 'o-fb') opt.frBetrag = parseFloat(g.value) || 0; else if (g.id === 'tz') opt.treibstoff = parseFloat(g.value) || 0;
-  else if (g.dataset.n != null) { korb[+g.dataset.n].m2 = Math.max(0, parseFloat(g.value) || 0); opt.frBetrag = null; }
+  else if (g.dataset.n != null) { const k = korb[+g.dataset.n], fm = T.find(x => x.id === k.id)?.fm[k.i]; k.m2 = fm ? aufKarton(fm, Math.max(0, parseFloat(g.value) || 0)) : Math.max(0, parseFloat(g.value) || 0); opt.frBetrag = null; }
   else if (g.dataset.k === 'lief') opt.lief = g.value;
   else if (g.dataset.k) {
     kunde[g.dataset.k] = g.value;

@@ -45,7 +45,8 @@ if (!process.env.KATALOG) {
   pruefe(await page.locator('.dk').count() === 0, 'kein 2-cm-Schild');
   await page.fill('#nr', 'w1'); await page.click('#nrf button');
   pruefe(await page.locator('#dlg[open] h2').textContent() === 'Probe Stein Grau', 'Nummer W1 öffnet die Fliese');
-  await page.fill('#dlg .mq[data-i="0"]', '50'); await page.click('#dlg .inkorb[data-i="0"]');
+  await page.fill('#dlg .mq[data-i="0"]', '49'); await page.click('#dlg .inkorb[data-i="0"]');
+  pruefe((await page.textContent('#dlg .inkorb[data-i="0"]')).includes('50 m²'), '49 m² auf volle Kartons gerundet = 50 m²');
   await page.keyboard.press('Escape');
   await page.click('.seg button[data-art="Terrasse"]'); await page.fill('#nr', '7'); await page.click('#nrf button');
   await page.fill('#dlg .mq[data-i="0"]', '20'); await page.click('#dlg .inkorb[data-i="0"]');
@@ -53,7 +54,8 @@ if (!process.env.KATALOG) {
   const t = await page.locator('#fdlg .fsum').first().textContent();
   pruefe(t.includes('Ladestelle Testwerk (1.000 kg)') && t.includes('50,00 €'), 'Rieder: Ladestelle bis 1.000 kg');
   pruefe(t.includes('Ab Vetschau 880 kg') && t.includes('150,00 €'), 'Vetschau unter 1 t');
-  pruefe(t.includes('310,00 €'), 'Fracht netto gesamt 100 + 10 + 50 + 150 = 310 €');
+  pruefe(t.includes('berechnet Mindestmenge 3.000 kg'), 'Rieder: Mindestverrechnung 3 t');
+  pruefe(t.includes('530,00 €'), 'Fracht netto gesamt 300 + 30 + 50 + 150 = 530 €');
   await page.click('#fdlg [data-step="1"]');
   await page.fill('#fdlg input[data-k="name"]', 'Muster'); await page.dispatchEvent('#fdlg input[data-k="name"]', 'change');
   await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');
