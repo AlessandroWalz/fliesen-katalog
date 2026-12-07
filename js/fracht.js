@@ -57,7 +57,7 @@ export function verpackung(regeln, h, fm, m2, nenn = f => f) {
     && (r.flaeche_min == null || platte >= r.flaeche_min) && (r.flaeche_max == null || platte < r.flaeche_max));
   let best = null;
   for (const r of passend) {
-    const inhalt = r.max_platten ? r.max_platten * platte : (r.m2 || fm.m2pal);
+    const inhalt = r.max_platten ? r.max_platten * platte : r.anteil_pal ? fm.m2pal * r.anteil_pal : (r.m2 || fm.m2pal);
     if (!inhalt) continue;
     const n = Math.ceil(m2 / inhalt - 1e-6);
     const platten = Math.ceil(m2 / platte - 1e-6);
