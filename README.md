@@ -33,8 +33,8 @@ EK-Regeln (Konditionen 2026) stehen in den Skripten: Ariostea `ariostea_ek()`, G
 Keope Contract-Nettopreise (sonst LP -50-10 %, Annahme), Mirage LP -50-10-10 %. Palettenpreise stehen zusätzlich als „Pal.“.
 
 ## Einrichtung Microsoft (einmalig)
-Wie beim Notizbuch, es kann dieselbe App-Registrierung genutzt werden:
-1. https://entra.microsoft.com › App-Registrierungen › Notizbuch (oder neu „Fliesen-Katalog“, nur dieses Verzeichnis).
+Eigene App-Registrierung (das Notizbuch bleibt unverändert):
+1. https://entra.microsoft.com › App-Registrierungen › Neue Registrierung „Fliesen-Katalog“, nur dieses Verzeichnis.
 2. Authentifizierung › Single-Page-Anwendung › Umleitungs-URI `https://alessandrowalz.github.io/fliesen-katalog/` hinzufügen.
 3. API-Berechtigungen › Microsoft Graph › Delegiert: `Files.ReadWrite.All`, `offline_access`, `User.Read`, Administratorzustimmung erteilen.
 4. Anwendungs-ID (Client) in der App unter Einstellungen eintragen oder fest in `js/onedrive.js` (`STANDARD_CLIENT_ID`).
