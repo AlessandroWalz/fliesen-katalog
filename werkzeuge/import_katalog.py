@@ -112,7 +112,7 @@ def ariostea(pfad: Path) -> list[dict]:
             ek=r2(ek), ek_pal=r2(pal), ek_regel=regel,
             m2krt=zahl(r[k["mq/box"]]), kgkrt=zahl(r[k["kg/box"]]), m2pal=zahl(r[k["mq/pall"]]) or None,
             kgm2=r2(zahl(r[k["kg/UM"]])), ab="Vetschau" if r[k["LAGER"]] == "VETSCHAU" else "Sassuolo",
-            bild=r[k["image"]] if str(r[k["image"]] or "").startswith("http") else None,
+            bild=r[k["image"]] if str(r[k["image"]] or "").startswith("http") and not str(r[k["image"]]).lower().endswith(".pdf") else None,
             pdf=r[i_pdf] if str(r[i_pdf] or "").startswith("http") else None,
             text=str(r[k["description"]] or ""),
         ))

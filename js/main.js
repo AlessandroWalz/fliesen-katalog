@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -67,7 +67,7 @@ function muster(t) {
   else bg = `radial-gradient(ellipse at 20% 80%,rgba(255,255,255,.12),transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(0,0,0,.12),transparent 55%),${c}`;
   return `background:${bg}`;
 }
-const bild = t => t.bild ? `<img src="${esc(t.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
+const bild = t => t.bild && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(t.bild) ? `<img src="${esc(t.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : '';
 const nrText = t => t.nr.map(n => (n.art === 'Terrasse' ? 'T ' : '') + 'Nr. ' + n.nr).join(' · ');
 
 function facets() {
