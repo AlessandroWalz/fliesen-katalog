@@ -71,6 +71,8 @@ if (!process.env.KATALOG) {
   pruefe(t2.includes('530,00 €'), 'Fracht netto gesamt 300 + 30 + 50 + 150 = 530 €');
   await page.fill('#fdlg input[data-marge="0"]', '50'); await page.dispatchEvent('#fdlg input[data-marge="0"]', 'change'); await page.waitForTimeout(100);
   pruefe(await page.inputValue('#fdlg input[data-vkn="0"]') === '40' && (await page.locator('#fdlg .fpos tbody tr').first().textContent()).includes('2.380,00 €'), 'Marge 50 % auf EK 20 = VK netto 40, 50 m² × 47,60 = 2.380 €');
+  await page.fill('#fdlg input[data-auf="0"]', '5'); await page.dispatchEvent('#fdlg input[data-auf="0"]', 'change'); await page.waitForTimeout(100);
+  pruefe(await page.inputValue('#fdlg input[data-vkn="0"]') === '25' && (await page.locator('#fdlg .fpos tbody tr').first().textContent()).includes('25 % auf EK'), 'Aufschlag 5 € auf EK 20 = VK netto 25 (25 %)');
   await page.fill('#fdlg input[data-vkn="0"]', '30'); await page.dispatchEvent('#fdlg input[data-vkn="0"]', 'change'); await page.waitForTimeout(100);
   pruefe(await page.inputValue('#fdlg input[data-marge="0"]') === '33.3' && (await page.locator('#fdlg .fpos tbody tr').first().textContent()).includes('1.785,00 €'), 'VK netto 30 frei: Marge 33,3 %, Summe 1.785 €');
   await page.click('#fdlg [data-step="1"]');
