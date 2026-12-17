@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.16';
+export const VERSION = '1.0.17';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -13,6 +13,9 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const eur = fracht.eur, kurz = fracht.kurz;
 const mm = st => String(st).replace('.', ',') + ' mm';
 const norm = s => String(s || '').toUpperCase().replace(/\s+/g, '');
+const such = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ß/g, 'ss').replace(/×/g, 'x')
+  .replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s*mm\b/g, '$1mm').replace(/(\d)\s*x\s*(\d)/g, '$1x$2').replace(/[^a-z0-9.]+/g, ' ').replace(/\.(?!\d)|(?<!\d)\./g, ' ').trim();
+const suchWoerter = () => such($('q').value).split(' ').filter(Boolean);
 
 let K = null;              // Katalog
 let T = [];                // Fliesen
@@ -38,20 +41,19 @@ function werte(t, k) {
   if (k === 'st') return t.fm.map(x => mm(x.st));
   if (k === 'ob') return t.fm.map(x => x.ob || 'ohne');
   if (k === 'r') return t.fm.map(x => x.r || 'ohne Angabe');
-  if (k === 'art') return [t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'];
+  if (k === 'art') return t.fm.map(artFm);
   return [t[k] || 'ohne'];
 }
-const fmOk = x => (!sel.f.size || sel.f.has(nennFormat(x.f))) && (!sel.st.size || sel.st.has(mm(x.st))) && (!sel.ob.size || sel.ob.has(x.ob || 'ohne'))
+const artFm = x => x.st >= 18 ? 'Terrassenplatte' : 'Fliese';
+const fmOk = x => (!sel.art.size || sel.art.has(artFm(x))) && (!sel.f.size || sel.f.has(nennFormat(x.f))) && (!sel.st.size || sel.st.has(mm(x.st))) && (!sel.ob.size || sel.ob.has(x.ob || 'ohne'))
   && (!sel.r.size || sel.r.has(x.r || 'ohne Angabe')) && preisOk(x);
 function preisOk(x) {
   const lo = parseFloat(($('pmin').value || '').replace(',', '.')), hi = parseFloat(($('pmax').value || '').replace(',', '.'));
   return (isNaN(lo) || x.vk >= lo) && (isNaN(hi) || x.vk <= hi);
 }
 function passt(t, ohne) {
-  if (t._q) {
-    const q = $('q').value.trim().toLowerCase();
-    if (q && !q.split(/\s+/).every(w => t._q.includes(w))) return false;
-  }
+  const w = suchWoerter();
+  if (w.length && !w.every(x => t._q.includes(' ' + x))) return false;
   for (const [k] of FAC) {
     if (k === ohne || !sel[k].size) continue;
     if (!werte(t, k).some(v => sel[k].has(v))) return false;
@@ -132,8 +134,16 @@ function liste() {
   <div class="leiste"><span>${r.length === 1 ? '1 Fliese' : kurz(r.length) + ' Fliesen'}</span><span style="flex:1"></span><label>Sortieren <select id="sort">${[['name', 'Name'], ['vk', 'VK aufsteigend'], ['vkd', 'VK absteigend'], ['marge', 'Marge']].map(([v, l]) => `<option value="${v}" ${v === s ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
   ${gruppen(r.slice(0, anzahl), r)}
   ${r.length > anzahl ? `<div class="mehr"><button class="knopf" id="mehr">Weitere ${kurz(Math.min(SEITE, r.length - anzahl))} anzeigen</button></div>` : ''}
+  ${weitere(r.length)}
   ${r.length ? '' : '<p class="leer">Keine Fliese passt zu Suche und Filtern. <button class="knopf" id="reset2">Filter zurücksetzen</button></p>'}
   <p class="beispiel">Preisstand: ${esc(Object.entries(K.quellen || {}).map(([h, q]) => h + ' ' + q).join(' · '))}. Katalog vom ${esc(new Date(K.stand).toLocaleDateString('de-DE'))}.</p>`;
+}
+
+// Suche läuft innerhalb der gewählten Filter: Treffer ohne Filter anbieten
+function weitere(n) {
+  if (!suchWoerter().length || nurSel() && ohnePreis()) return '';
+  const alle = T.filter(t => suchWoerter().every(x => t._q.includes(' ' + x))).length;
+  return alle > n ? `<p class="leer">${n ? 'Weitere' : ''} ${kurz(alle - n)} ${alle - n === 1 ? 'Treffer' : 'Treffer'} ohne die gewählten Filter. <button class="knopf" id="ohnef">Überall suchen</button></p>` : '';
 }
 
 // Treffer je Hersteller mit Überschrift
@@ -158,6 +168,16 @@ const aufKarton = (fm, m2) => fm.m2krt ? Math.round(Math.ceil(m2 / fm.m2krt - 1e
 const kartons = (fm, m2) => fm.m2krt ? Math.round(m2 / fm.m2krt) : null;
 const einheit = fm => fm.platte ? 'Platte' : 'Karton';
 
+// Terrassenplatten: erst 2- und 3-cm-Platten, darunter die gleiche Farbe als Innenfliese
+function reihen(t) {
+  const r = t.fm.map((x, j) => [x, j, '']);
+  const terr = t.art === 'Terrasse' || t.nr.some(n => n.art === 'Terrasse');
+  const aussen = r.filter(([x]) => x.st >= 18), innen = r.filter(([x]) => x.st < 18);
+  if (!terr || !aussen.length || !innen.length) return r;
+  aussen[0][2] = 'Terrassenplatten (' + [...new Set(aussen.map(([x]) => x.st / 10))].sort((a, b) => a - b).join(' und ') + ' cm)';
+  innen[0][2] = 'Auch als Innenfliese (' + [...new Set(innen.map(([x]) => mm(x.st)))].join(', ') + ')';
+  return [...aussen, ...innen];
+}
 // ---------- Detail ----------
 const zu = id => `<button class="zu" id="${id}" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
 function detail(id) {
@@ -166,7 +186,7 @@ function detail(id) {
   const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/m²`;
   $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
   <div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
-  <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK/m²</th><th class="r ekc">EK netto/m²</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${t.fm.map((x, j) => `<tr><td data-l="Format">${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/m²" class="r"><b>${eur(x.vk)}</b><span class="netto">${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/m²" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="m²" aria-label="m²"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table>
+  <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK/m²</th><th class="r ekc">EK netto/m²</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format">${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/m²" class="r"><b>${eur(x.vk)}</b><span class="netto">${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/m²" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="m²" aria-label="m²"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table>
   <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
   <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-fr">Zum Warenkorb</button></div></div></div></div>`;
   $('dlg').dataset.id = id;
@@ -271,6 +291,10 @@ function nummernSuche(e) {
   if (alt) {
     $('nrmsg').innerHTML = `<span class="altnr">Nr. ${esc(alt.nr)}: ${esc(alt.name)}${alt.serie ? ' (' + esc(alt.serie) + ')' : ''}, ${esc(alt.hersteller || '')}. Nicht in den Preislisten 2026 gefunden.</span>`;
     $('q').value = alt.name.split(/\s+/)[0] || ''; zeigen();
+  } else if (/[a-zäöü]{3,}/i.test($('nr').value)) {
+    // Name statt Nummer eingegeben: normale Suche
+    $('q').value = $('nr').value.trim(); $('nr').value = ''; $('nrmsg').textContent = 'Keine Nummer, gesucht nach Name.';
+    FAC.forEach(([x]) => sel[x].clear()); alleZeigen = false; zeigen(); document.body.classList.remove('fo');
   } else $('nrmsg').textContent = `Keine ${wort} mit Nr. ${$('nr').value.trim()}.`;
 }
 
@@ -295,7 +319,8 @@ async function einstellungen() {
 function vorbereiten(kat) {
   K = kat;
   T = kat.fliesen;
-  for (const t of T) t._q = [t.h, t.s, t.n, t.farbe, t.optik, ...t.nr.map(n => n.nr), ...t.fm.map(x => x.code)].join(' ').toLowerCase();
+  for (const t of T) t._q = ' ' + such([t.h, t.s, t.n, t.farbe, t.optik, t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese', ...t.nr.map(n => n.nr),
+    ...t.fm.flatMap(x => [x.code, x.f, nennFormat(x.f), x.st + 'mm', x.ob, x.r, artFm(x)])].join(' ')) + ' ';
 }
 function status(text, warn = false) { const s = $('status'); s.textContent = text; s.classList.toggle('warn', warn); }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
@@ -366,6 +391,7 @@ document.addEventListener('click', async e => {
   const id = e.target.closest('button,label')?.id;
   if (id === 'klapp') { const zu = offen.size > 0; offen.clear(); if (!zu) FAC.forEach(([x]) => offen.add(x)); document.querySelectorAll('details.f').forEach(d => d.open = !zu); klappText(); return; }
   if (id === 'reset' || id === 'reset2') { alleZeigen = false; FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
+  else if (id === 'ohnef') { FAC.forEach(([x]) => sel[x].clear()); $('pmin').value = $('pmax').value = ''; zeigen(); }
   else if (id === 'mehr') { anzahl += SEITE; liste(); }
   else if (id === 'auf-f') document.body.classList.add('fo');
   else if (id === 'zu-f') document.body.classList.remove('fo');

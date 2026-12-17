@@ -20,7 +20,6 @@
 <aside class="side" id="side" aria-label="Suche und Filter">
  <div class="side-oben"><img class="logo" src="icons/logo-walz.svg" alt="WALZ"><button class="knopf nur-schmal" id="zu-f">Fertig</button></div>
  <div class="nr-box"><p class="lbl">Ausstellungs-Nummer</p><div class="seg" role="group" aria-label="Art"><button class="an" data-art="Fliese">Fliese</button><button data-art="Terrasse">Terrassenplatte</button></div><form class="nr-in" id="nrf"><input id="nr" placeholder="z. B. W12" autocomplete="off" enterkeyhint="search" aria-label="Nummer"><button>Los</button></form><p class="nr-msg" id="nrmsg">Wand W…, Ständer S…, Ausstellung z. B. 11 F</p></div>
- <label class="suche"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Fliese, Serie oder Hersteller" autocomplete="off" aria-label="Suche"></label>
  <div class="side-kopf">Filter <span class="sk-kn"><button id="klapp">Alle zuklappen</button><button id="reset">Zurücksetzen</button></span></div>
  <div id="facets"></div>
  <div class="side-kopf">Preis VK brutto je m²</div>
@@ -30,7 +29,7 @@
 <main class="main" id="main">
  <div class="kopf">
   <button class="knopf nur-schmal" id="auf-f"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter</button>
-  <div class="krumen hide-s">Fliesen-Katalog</div>
+  <label class="suche"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" type="search" placeholder="Suche: Name, Serie, Farbe, Format …" autocomplete="off" aria-label="Suche"></label>
   <button class="knopf" id="ek-t" title="EK ausblenden, z. B. wenn ein Kunde mitschaut">EK sichtbar</button>
   <button class="neu" type="button" id="fr-auf"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 4h2l2.4 11h10.2L20 8H7"/><circle cx="9" cy="19.5" r="1.6"/><circle cx="17" cy="19.5" r="1.6"/></svg>Angebot<span id="fr-n"></span></button>
  </div>

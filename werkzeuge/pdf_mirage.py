@@ -43,7 +43,8 @@ def seite(p):
     gross = [w for w in ws if w["size"] >= 13 and re.match(r"^[A-Z0-9][A-Z0-9.\-_/™]*$", w["text"])]
     out = []
     for pr in preise:
-        lab = [w for w in ws if w["text"] in ("P", "S") and abs(w["top"] - pr["top"]) < 3 and 0 < pr["x0"] - w["x1"] < 80]
+        # P/S-Label: das nächste links in derselben Zeile (gilt für alle Formatspalten der Tabelle)
+        lab = [w for w in ws if w["text"] in ("P", "S") and abs(w["top"] - pr["top"]) < 3 and 0 < pr["x0"] - w["x1"] < 1400]
         if not lab:
             continue
         lab = max(lab, key=lambda w: w["x1"])
@@ -64,6 +65,8 @@ def seite(p):
         nachbar = [w for w in ws if w["text"] in ("P", "S") and abs(w["x0"] - lab["x0"]) < 3 and abs(w["top"] - top) < 14 and w is not lab]
         rng = (min([top] + [w["top"] for w in nachbar]) - 3, max([top] + [w["top"] for w in nachbar]) + 3)
         name_w = [w for w in ws if rng[0] <= w["top"] <= rng[1] and lab["x0"] - 190 < w["x0"] < lab["x0"] - 4]
+        # senkrechte Einzelbuchstaben (z. B. Regea "R A G U S A") und "/mq" gehören nicht zum Namen
+        name_w = [w for w in name_w if not re.match(r"^([A-Za-z]|/mq)$", w["text"], re.I)]
         name = " ".join(w["text"] for w in sorted(name_w, key=lambda w: w["x0"]))
         if not name or "colori" in name.lower():
             continue
@@ -139,6 +142,7 @@ def main(src, ziel):
             treffer = [b for b in bekannt if b in su]
             g["serie"] = treffer[0] if treffer else g["serie"]
     out = []
+    schon = set()  # gleiche Farbe/Format/Stärke/Oberfläche mehrfach in der Liste: es gilt die erste Seite der Serie
     for g in gruppen.values():
         # fehlt m²/Karton: aus Stück/Karton rechnen, Großformate werden je Platte verkauft
         a, b = (float(v.replace(",", ".")) for v in g["f"].split("×"))
@@ -151,6 +155,10 @@ def main(src, ziel):
         lp = s or p
         if not lp or not g["st"] or not g["code"] or g["serie"] in ("?",) or "NAT R10" in g["serie"].upper():
             continue
+        doppelt = (g["serie"], g["code"], g["f"], g["st"], g["ob"])
+        if doppelt in schon:
+            continue
+        schon.add(doppelt)
         serie = re.sub(r"\s*-\s*\d+\s*MM$", "", g["serie"].replace("™", "")).replace("_", " ").title().replace("Evo 2/E", "Evo2/E")
         ob_k = g["ob"].replace("SQ", "").split()
         out.append(dict(h="Mirage", s=serie, n=g["name"].title(), code=g["code"] + "-" + g["f"] + "-" + str(g["st"]) + "-" + "".join(ob_k),
