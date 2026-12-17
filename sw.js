@@ -1,11 +1,12 @@
 // Service Worker: hält die App offline verfügbar. Bei jeder neuen Version VERSION erhöhen
 // (gleiche Nummer wie in js/main.js), sonst bekommen installierte Geräte die Änderung nicht.
-const VERSION = '1.0.17';
+const VERSION = '1.1.0';
 const CACHE = 'fliesen-' + VERSION;
 const DATEIEN = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
   'js/main.js', 'js/db.js', 'js/onedrive.js', 'js/fracht.js', 'js/angebot.js', 'vendor/jspdf.umd.min.js',
-  'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/logo-walz.svg',
+  'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/logo-walz.svg', 'icons/logo-walz-weiss.svg',
+  'static/fonts/IBMPlexSans-400.woff2', 'static/fonts/IBMPlexSans-500.woff2', 'static/fonts/IBMPlexSans-600.woff2', 'static/fonts/IBMPlexSans-700.woff2',
 ];
 
 self.addEventListener('install', e => {

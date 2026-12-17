@@ -2,7 +2,7 @@
 
 Web-App (PWA) für PC, Tablet und Handy: alle Fliesen und Terrassenplatten aus den Lieferanten-Preislisten mit
 offiziellem VK (brutto, netto klein daneben), unserem EK (netto), Formaten, Stärken, Oberflächen und Ausstellungs-Nummern.
-Aufbau wie das Notizbuch: läuft im Browser, offline nutzbar, Microsoft-Anmeldung, Daten aus OneDrive. Aussehen und Logo wie das Notizbuch.
+Aufbau wie das Notizbuch: läuft im Browser, offline nutzbar, Microsoft-Anmeldung, Daten aus OneDrive. Aussehen im WALZ-Design NEO (J11) wie walz-erp.
 
 ## Stand: Version 1.0.0
 - Suche (Name, Serie, Hersteller, Art.-Nr., Ausstellungs-Nr.) und Filter: Art, Hersteller, Serie, Farbe, Format, Stärke, Optik,
@@ -13,6 +13,16 @@ Aufbau wie das Notizbuch: läuft im Browser, offline nutzbar, Microsoft-Anmeldun
 - Warenkorb mit m² je Format, Frachtrechner (Spedition Rieder ab Sassuolo, Ariostea ab Vetschau), Kundendaten,
   Angebots-PDF auf dem Firmenpapier (wie Kaminofen-App). Das PDF wird gespeichert/geteilt und in OneDrive unter
   „MW Fliesen-Angebote“ abgelegt. Kunden werden auf dem Gerät gemerkt und beim Tippen vorgeschlagen.
+
+## Design NEO (ab Version 1.1.0)
+- Farben **nur** über die Variablen oben in `app.css` (Werte aus walz-erp `static/css/walz.css`), nie fest im Code.
+  Ausnahme: das Angebot auf Firmenpapier (`--papier…`) bleibt immer weiß, das PDF ist unverändert.
+- Schieferblaue Leiste links (84 px, am Handy unten): Katalog, Nummer, Angebot, Einstellungen. Weiße Karten auf `--bg`, weiße Kopfzeile.
+- Schieferblau (`--akzent`) für Hauptknöpfe, „+ Angebot“ und den aktuellen Schritt. Grün (`--primary`) nur für Links,
+  Auswahl (Chips), Fokus und kleine Marken, nie für Hauptknöpfe.
+- Schrift IBM Plex Sans 400–700 lokal unter `static/fonts/` (OFL-Lizenz), keine CDN.
+- Hell, dunkel, automatisch: Einstellungen › Darstellung. Gespeichert im Browser (`theme`), gesetzt als
+  `data-theme="hell"/"dunkel"` am html-Element vor dem ersten Zeichnen; „Automatisch“ folgt dem Gerät.
 
 ## Wo liegen die Daten?
 Preise kommen **nie** ins Repo (das Repo ist öffentlich, damit GitHub Pages kostenlos läuft).

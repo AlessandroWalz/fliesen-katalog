@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.0.17';
+export const VERSION = '1.1.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -311,6 +311,7 @@ function nummernSuche(e) {
 async function einstellungen() {
   const k = od.konfig(), kt = await od.konto();
   $('edlg').innerHTML = `<div class="d-wrap">${zu('ezu')}<div class="d-body einst"><h2>Einstellungen</h2>
+  <h3>Darstellung</h3><div class="seg seg3" role="group" aria-label="Darstellung">${[['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([v, l]) => `<button data-theme-w="${v}" class="${(localStorage.getItem('theme') || 'auto') === v ? 'an' : ''}">${l}</button>`).join('')}</div>
   <h3>Microsoft-Anmeldung</h3><p>${kt ? 'Angemeldet als ' + esc(kt.name || kt.konto) : 'Nicht angemeldet.'} Der Katalog kommt aus OneDrive, Ordner „MW Fliesen-Katalog/App“.</p>
   <div class="d-fuss">${kt ? '<button class="knopf" id="e-ab">Abmelden</button><button class="knopf an" id="e-neu">Katalog jetzt abgleichen</button>' : `<button class="knopf an" id="e-an" ${od.eingerichtet() ? '' : 'disabled'}>Bei Microsoft anmelden</button>`}</div>
   <details ${od.eingerichtet() ? '' : 'open'}><summary>Einrichtung</summary>
@@ -413,7 +414,14 @@ document.addEventListener('click', async e => {
   else if (id === 'e-neu') { await db.setze('katalogEtag', ''); abgleich(true); }
   else if (id === 'e-save') { od.setzeKonfig({ clientId: $('e-cid').value, mandant: $('e-man').value, ordnerLink: $('e-link').value }); toast('Gespeichert'); einstellungen(); if (!K) leerseite(); }
   else if (id === 'ezu') $('edlg').close();
+  else if (id === 'nav-kat') { $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close(); alleZeigen = false; sel.s.clear(); sel.h.clear(); zeigen(); scrollTo(0, 0); navAktiv(id); }
+  else if (id === 'nav-nr') { document.body.classList.add('fo'); $('nr').focus(); }
+  else if (id === 'nav-ang') { $('fr-auf').click(); }
+  else if (id === 'nav-einst') einstellungen();
+  const th = e.target.closest('[data-theme-w]');
+  if (th) { const v = th.dataset.themeW; v === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', v); v === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', v); document.querySelectorAll('[data-theme-w]').forEach(b => b.classList.toggle('an', b === th)); }
 });
+function navAktiv(id) { document.querySelectorAll('.ln').forEach(b => b.classList.toggle('an', b.id === id)); }
 document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.f')) { d.open ? offen.add(d.dataset.k) : offen.delete(d.dataset.k); klappText(); } }, true);
 function klappText() { const b = $('klapp'); if (b) b.textContent = offen.size ? 'Alle zuklappen' : 'Alle aufklappen'; }
 klappText();
