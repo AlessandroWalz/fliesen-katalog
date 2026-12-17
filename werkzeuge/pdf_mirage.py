@@ -16,10 +16,10 @@ import pdfplumber
 
 from einordnen import oberflaeche_de
 
-PREIS = re.compile(r"^\d{1,3}(?:\.\d{3})*,\d{2}$")
+PREIS = re.compile(r"^\d{1,4}(?:\.\d{3})*,\d{2}$")
 FORMAT = re.compile(r"^(\d{2,4})x(\d{2,4}(?:,\d)?)\*?$")
 OB = {"NAT": "matt", "SP": "gebürstet", "ST": "strukturiert", "LUC": "poliert", "LAPP": "lappato", "SLK": "seidenmatt",
-      "GP": "Grip", "RG": "gerillt", "WAX": "gewachst", "RD": "Radiale", "BUR": "getrommelt"}
+      "GP": "Grip", "RG": "gerillt", "WAX": "gewachst", "RD": "Radiale", "BUR": "getrommelt", "ANTIQUE": "antik", "SKETCH": "Sketch"}
 
 
 def zahl(s):
@@ -45,9 +45,25 @@ def seite(p):
     for pr in preise:
         # P/S-Label: das nächste links in derselben Zeile (gilt für alle Formatspalten der Tabelle)
         lab = [w for w in ws if w["text"] in ("P", "S") and abs(w["top"] - pr["top"]) < 3 and 0 < pr["x0"] - w["x1"] < 1400]
+        einzel = None
         if not lab:
-            continue
-        lab = max(lab, key=lambda w: w["x1"])
+            # Zeile ohne P/S (Dekore, Slabs mit nur einem Preis): Name steht links vor dem ersten Preis der Zeile
+            # von rechts nach links: erst die Preise dieser Tabelle, dann der Name, dann (falls da) die Nachbartabelle
+            zeile = sorted([w for w in ws if abs(w["top"] - pr["top"]) < 3 and w["x1"] <= pr["x0"]], key=lambda w: -w["x0"])
+            ist_wert = lambda w: PREIS.match(w["text"]) or w["text"] in ("—", "-", "*", "**") or w["text"].startswith("/")
+            i = 0
+            while i < len(zeile) and ist_wert(zeile[i]):
+                i += 1
+            einzel = []
+            while i < len(zeile) and not ist_wert(zeile[i]) and (not einzel or einzel[-1]["x0"] - zeile[i]["x1"] < 40):
+                einzel.append(zeile[i]); i += 1
+            einzel = [w for w in einzel[::-1] if not re.match(r"^(Tutti|colori|All|colors|Kg/|pz/|mq/)", w["text"])]
+            erst = einzel[-1]["x1"] + 8 if einzel else pr["x0"]
+            if not einzel or not re.search(r"[A-Za-z]{3,}", " ".join(w["text"] for w in einzel)):
+                continue
+            lab = dict(text="S", x0=erst - 2, x1=erst - 1, top=pr["top"])
+        else:
+            lab = max(lab, key=lambda w: w["x1"])
         k = [h for h in kopf if h["top"] < pr["top"] and abs(h["xm"] - pr["xm"]) < 32]
         if not k:
             continue
@@ -62,9 +78,9 @@ def seite(p):
         ob_t = [w["text"] for w in zw if w["text"] in OB or w["text"] in ("SQ",)]
         # Farbe: Wörter links vom P/S-Label, zwischen P- und S-Zeile
         top = pr["top"]
-        nachbar = [w for w in ws if w["text"] in ("P", "S") and abs(w["x0"] - lab["x0"]) < 3 and abs(w["top"] - top) < 14 and w is not lab]
+        nachbar = [] if einzel is not None else [w for w in ws if w["text"] in ("P", "S") and abs(w["x0"] - lab["x0"]) < 3 and abs(w["top"] - top) < 14 and w is not lab]
         rng = (min([top] + [w["top"] for w in nachbar]) - 3, max([top] + [w["top"] for w in nachbar]) + 3)
-        name_w = [w for w in ws if rng[0] <= w["top"] <= rng[1] and lab["x0"] - 190 < w["x0"] < lab["x0"] - 4]
+        name_w = einzel if einzel is not None else [w for w in ws if rng[0] <= w["top"] <= rng[1] and lab["x0"] - 190 < w["x0"] < lab["x0"] - 4]
         # senkrechte Einzelbuchstaben (z. B. Regea "R A G U S A") und "/mq" gehören nicht zum Namen
         name_w = [w for w in name_w if not re.match(r"^([A-Za-z]|/mq)$", w["text"], re.I)]
         name = " ".join(w["text"] for w in sorted(name_w, key=lambda w: w["x0"]))
@@ -132,7 +148,7 @@ def main(src, ziel):
     for g in gruppen.values():
         pre = re.sub(r"\d.*", "", g["code"]) if g["code"] else ""
         fest = {"IZ": "IZUMI", "MT": "MOTLEY", "RR": "NÖRIVEN", "ON": "ONYCE", "PM": "PLUMAGE", "TA": "TERRAE",
-                "EY": "ELYSIAN", "NV": "NORR"}
+                "EY": "ELYSIAN", "NV": "NORR", "RF": "REFLET"}
         if pre in fest:
             g["serie"] = fest[pre]
         elif pre in stimmen:
@@ -141,6 +157,14 @@ def main(src, ziel):
             su = g["serie"].upper()
             treffer = [b for b in bekannt if b in su]
             g["serie"] = treffer[0] if treffer else g["serie"]
+    # Dekore ohne Farbcode: Serie der ersten Fundstelle (Big-Slab-Übersichten wiederholen sie unter anderer Überschrift)
+    erste = {}
+    for (seite_nr, *_), g in sorted(gruppen.items(), key=lambda kv: kv[0][0]):
+        if not g["code"]:
+            erste.setdefault(g["name"].lower(), g["serie"])
+    for g in gruppen.values():
+        if not g["code"]:
+            g["serie"] = erste[g["name"].lower()]
     out = []
     schon = set()  # gleiche Farbe/Format/Stärke/Oberfläche mehrfach in der Liste: es gilt die erste Seite der Serie
     for g in gruppen.values():
@@ -153,6 +177,10 @@ def main(src, ziel):
                 g["m2krt"], g["platte"] = round(a * b / 10000, 3), True
         s, p = g.get("S"), g.get("P")
         lp = s or p
+        if not re.search(r"[A-Za-z]{3,}", g["name"]):
+            continue
+        if not g["code"] and g["name"]:
+            g["code"] = re.sub(r"[^A-Z0-9]", "", g["name"].upper())[:10]
         if not lp or not g["st"] or not g["code"] or g["serie"] in ("?",) or "NAT R10" in g["serie"].upper():
             continue
         doppelt = (g["serie"], g["code"], g["f"], g["st"], g["ob"])

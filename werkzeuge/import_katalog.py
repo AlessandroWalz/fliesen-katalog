@@ -86,6 +86,11 @@ def ariostea_ek(lp: float, serie: str, fm: str, st: int) -> tuple[float, float |
     return lp * k["standard_faktor"], None, k["standard_regel"]
 
 
+# m²-Artikel der Ariostea-Liste ("product description") und Zusatz zum Namen; Stückartikel (Sockel, Stufen) fehlen noch
+ARIOSTEA_DESC = {"": "", "cm2": "", "6mm": "", "6 mm": "", "mc": "", "pn": "", "pn cm2": "",
+                 "block a": " Block A", "block b": " Block B", "decoro stilo": " Dekor Stilo", "decoro tessura": " Dekor Tessura"}
+
+
 def ariostea(pfad: Path) -> list[dict]:
     wb = openpyxl.load_workbook(pfad, read_only=True, data_only=True)
     zeilen = list(wb.worksheets[0].iter_rows(values_only=True))
@@ -93,7 +98,8 @@ def ariostea(pfad: Path) -> list[dict]:
     i_pdf = k["pdf"]
     out = []
     for r in zeilen[1:]:
-        if r[k["UM"]] != "MQ" or r[k["product description"]] not in (None, "cm2", "6mm", "6 mm"):
+        desc = str(r[k["product description"]] or "").strip().lower()
+        if r[k["UM"]] != "MQ" or desc not in ARIOSTEA_DESC:
             continue
         lp = zahl(r[k["price"]])
         if not lp:
@@ -104,7 +110,7 @@ def ariostea(pfad: Path) -> list[dict]:
         st = int(r[k['thickness "mm"']] or 0)
         f = fmt(r[k['size"cm"']])
         ek, pal, regel = ariostea_ek(lp, serie, f, st)
-        name = titel(r[k["product name"]])
+        name = titel(r[k["product name"]]) + ARIOSTEA_DESC[desc]
         ob_it = str(r[k["surfaces OLD"]] or "").strip()
         out.append(dict(
             h="Ariostea", s=titel(serie.replace("ULTRA ", "Ultra ")), n=name, code=str(r[k["code"]]),
