@@ -91,6 +91,17 @@ if (!process.env.KATALOG) {
   await page.keyboard.press('Escape');
   await page.reload(); await page.waitForSelector('.kachel');
   pruefe(await page.locator('#fr-n').textContent() === '2', 'Warenkorb bleibt nach Neuladen erhalten');
+  // Stückartikel: Sockel je Stück
+  await page.click('.seg button[data-art="Fliese"]'); await page.fill('#nr', 'w1'); await page.click('#nrf button');
+  pruefe((await page.locator('#dlg tr.gr').last().textContent()).includes('Zubehör') && (await page.locator('#dlg').textContent()).includes('je Stk'), 'Sockel als Zubehör mit Preis je Stück');
+  await page.fill('#dlg .mq[data-i="2"]', '2,4'); await page.click('#dlg .inkorb[data-i="2"]');
+  pruefe((await page.textContent('#dlg .inkorb[data-i="2"]')).includes('3 Stk'), '2,4 Stück auf 3 Stück aufgerundet');
+  await page.click('#d-fr');
+  const zeile = await page.locator('#fdlg .fpos tbody tr').last().textContent();
+  pruefe(zeile.includes('Sockel') && zeile.includes('Stk') && zeile.includes('35,70 €'), 'Warenkorb: 3 Stk × 11,90 € = 35,70 €');
+  await page.click('#fdlg [data-step="2"]');
+  pruefe((await page.locator('#fdlg .papier').textContent()).includes('Stk'), 'Angebot zeigt Einheit Stk');
+  await page.keyboard.press('Escape');
 }
 if (process.env.BILD) await page.screenshot({ path: process.env.BILD });
 pruefe(fehler.length === 0, 'keine Skriptfehler ' + (fehler.join(' | ') || ''));

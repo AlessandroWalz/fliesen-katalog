@@ -4,7 +4,8 @@
 // Ariostea ab Vetschau: frei ab 3,8 t, darunter Pauschale nach Gewichtsstufe, optional Avisierung.
 
 // kg je m²: aus der Preisliste, sonst geschätzt (Feinsteinzeug ca. 2,3 kg je m² und mm)
-export const kgJeM2 = fm => fm.kgm2 || Math.round(fm.st * 2.3 * 10) / 10;
+// Stückartikel (fm.e = 'Stk' oder 'lfm'): kgm2 = kg je Stück bzw. Meter
+export const kgJeM2 = fm => fm.kgm2 || (fm.e ? 1 : Math.round(fm.st * 2.3 * 10) / 10);
 export const geschaetzt = fm => !fm.kgm2;
 
 const stufe = (liste, kg) => {
@@ -49,7 +50,7 @@ export function berechne(pos, tarif, opt = {}) {
 // Günstigste Verpackung für eine Position: Regeln aus katalog.verpackung
 // Regel: { h, f?: [Formate], st?: [Stärken], flaeche_min?, flaeche_max? (m² je Platte), name, preis, m2? (m² je Kiste, sonst Palettenmenge), je_platte?, max_platten?, annahme? }
 export function verpackung(regeln, h, fm, m2, nenn = f => f) {
-  if (!regeln || !m2) return null;
+  if (!regeln || !m2 || fm.e) return null; // Stückartikel kommen in den Kartons der Fliesen mit
   const [a, b] = String(fm.f).split('×').map(x => parseFloat(x.replace(',', '.')));
   const platte = a * b / 10000;
   const passend = regeln.filter(r => r.h === h

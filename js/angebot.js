@@ -136,9 +136,9 @@ export function erstelle(daten, bilder) {
 // Positionen aus dem Warenkorb bauen (Preise brutto)
 export function positionen(korb, fracht) {
   const pos = korb.map(p => ({
-    menge: p.m2, einheit: 'm²', preis: p.vk ?? p.fm.vk,
-    titel: `${p.t.h} ${p.t.s} ${p.t.n}`,
-    text: [`${p.fm.f} cm, ${String(p.fm.st).replace('.', ',')} mm${p.fm.st >= 18 ? ' (2 cm)' : ''}`, p.fm.ob, p.fm.r,
+    menge: p.m2, einheit: p.fm.e || 'm²', preis: p.vk ?? p.fm.vk,
+    titel: `${p.t.h} ${p.t.s} ${p.t.n}${p.fm.typ ? ' ' + p.fm.typ : ''}`,
+    text: [`${p.fm.f} cm${p.fm.st ? `, ${String(p.fm.st).replace('.', ',')} mm` : ''}${p.fm.st >= 18 && !p.fm.e ? ' (2 cm)' : ''}`, p.fm.ob, p.fm.r,
       p.t.nr?.length ? 'Ausstellung Nr. ' + p.t.nr.map(n => n.nr).join(', ') : '', p.fm.code ? 'Art.-Nr. ' + p.fm.code : ''].filter(Boolean).join(', '),
   }));
   if (fracht?.mit && fracht.betrag > 0) pos.push({ menge: 1, einheit: 'psch', preis: fracht.betrag, titel: fracht.titel || 'Fracht', text: fracht.text || '' });

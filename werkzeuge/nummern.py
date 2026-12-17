@@ -80,7 +80,7 @@ def zuordnen(fliesen: list[dict], ordner: Path) -> dict:
                 t = _treffer(fliesen, akt["h"], akt["name"], akt["serie"])
             if t:
                 setze(t, akt["nr"], "Terrasse")
-                t["art"] = "Terrasse" if all(x["st"] >= 18 for x in t["fm"]) else t["art"]
+                t["art"] = "Terrasse" if all((x["st"] or 0) >= 18 for x in t["fm"] if not x.get("e")) else t["art"]
                 akt["gefunden"] = True
             elif r[0] is not None:
                 akt["gefunden"] = False

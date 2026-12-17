@@ -66,3 +66,40 @@ def oberflaeche_de(text, neu=None):
 def rutsch(text):
     m = re.search(r"\bR\s?(9|10|11|12|13)\b", str(text).upper())
     return f"R{m.group(1)}" if m else ""
+
+
+# Stückartikel: italienische Bezeichnung -> kurzer deutscher Typ ("Sockel", "Stufe Winkel rechts", "Mosaik 5×5")
+STUECK_WORT = {
+    "BATTISCOPA": "Sockel", "BATT": "Sockel", "BAT": "Sockel", "SKIRTING": "Sockel",
+    "GRADINO": "Stufe", "SCALINO": "Stufe", "STEP": "Stufe", "ANGOLARE": "Winkel", "ANG": "Winkel", "ELLE": "Winkel",
+    "MOSAICO": "Mosaik", "MOS": "Mosaik", "MOSAIC": "Mosaik", "DECORO": "Dekor", "DECORI": "Dekor", "DECOR": "Dekor",
+    "ELEMENTO": "Element", "DX": "rechts", "SX": "links", "ESAGONO": "Sechseck", "INTARSIO": "Intarsie",
+    "LISTELLO": "Listello", "TORELLO": "Torello", "MATITA": "Matita", "Q-ROUND": "Abschlussprofil", "BORDO": "Bordüre",
+    "SPACCATELLA": "Fischgrät", "FISH": "Fischgrät", "CHEVRON": "Chevron", "MURETTO": "Mauerwerk", "FRAME": "Rahmen",
+    "PORTNOY": "Portnoy", "A": "A", "B": "B", "G": "G", "L": "L",
+    "ANGOLO": "Winkel", "BORDURA": "Bordüre", "LONDON": "London", "BTS": "Sockel", "BULLNOSE": "Bullnose",
+    "MESH": "Mosaik", "BASKETWAVE": "Korbgeflecht", "ARABESQUE": "Arabeske", "MULTILEVEL": "Multilevel", "HB": "Fischgrät",
+    "SPINA": "Fischgrät", "GR": "Stufe", "GRAD": "Stufe", "COPERTINA": "Abdeckung", "MATTONCINO": "Riemchen", "TOZZETTO": "Tozzetto", "PROFILO": "Profil", "TERMINALE": "Endstück",
+}
+
+
+def stueck_typ(text, ohne=""):
+    t = str(text or "").upper()
+    for w in str(ohne or "").upper().split():
+        t = re.sub(r"(?<![A-Z0-9])" + re.escape(w) + r"(?![A-Z0-9])", " ", t)
+    aus, masse = [], []
+    for w in re.split(r"[\s.]+", t):
+        w = w.strip("()*,;")
+        if re.match(r"^\d+(,\d+)?X\d+(,\d+)?$", w):
+            masse.append(w.replace("X", "×").lower())
+        elif re.match(r"^\d+T$", w):
+            masse.append(w)
+        elif w in STUECK_WORT and STUECK_WORT[w] not in aus:
+            aus.append(STUECK_WORT[w])
+    if len(aus) == 1 and aus[0] in ("A", "B", "G", "L"):
+        aus = []
+    if masse and not any(a in ("Mosaik", "Sockel", "Stufe", "Dekor", "Listello") for a in aus):
+        aus.insert(0, "Mosaik")
+    if aus and aus[0] == "Winkel":
+        aus.insert(0, "Stufe")
+    return " ".join(aus + masse[:1]) or "Formteil"

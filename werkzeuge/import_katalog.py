@@ -24,7 +24,7 @@ from pathlib import Path
 
 import openpyxl
 
-from einordnen import farbe, optik, oberflaeche_de, rutsch
+from einordnen import farbe, optik, oberflaeche_de, rutsch, stueck_typ
 
 KOND: dict = {}  # Konditionen und Frachtpreise aus <roh>/konditionen.json (vertraulich, nicht im Repo)
 import nummern as nummern_mod
@@ -99,7 +99,8 @@ def ariostea(pfad: Path) -> list[dict]:
     out = []
     for r in zeilen[1:]:
         desc = str(r[k["product description"]] or "").strip().lower()
-        if r[k["UM"]] != "MQ" or desc not in ARIOSTEA_DESC:
+        stk = r[k["UM"]] == "PZ" and "NOT MANAGED" not in str(r[k["collection"]])
+        if not stk and (r[k["UM"]] != "MQ" or desc not in ARIOSTEA_DESC):
             continue
         lp = zahl(r[k["price"]])
         if not lp:
@@ -110,7 +111,12 @@ def ariostea(pfad: Path) -> list[dict]:
         st = int(r[k['thickness "mm"']] or 0)
         f = fmt(r[k['size"cm"']])
         ek, pal, regel = ariostea_ek(lp, serie, f, st)
-        name = titel(r[k["product name"]]) + ARIOSTEA_DESC[desc]
+        if stk:
+            # Stückartikel (Sockel, Stufen): Farbe aus "product name", sonst aus der Beschreibung ("7X60 BATT.BALANCE IVORY")
+            pn = r[k["product name"]] or re.sub(r"^\S+\s+\S*?\.?" + re.escape(serie.split()[0]) + r"\s*", "", str(r[k["description"]] or ""), flags=re.I)
+            name = titel(pn)
+        else:
+            name = titel(r[k["product name"]]) + ARIOSTEA_DESC[desc]
         ob_it = str(r[k["surfaces OLD"]] or "").strip()
         out.append(dict(
             h="Ariostea", s=titel(serie.replace("ULTRA ", "Ultra ")), n=name, code=str(r[k["code"]]),
@@ -122,6 +128,10 @@ def ariostea(pfad: Path) -> list[dict]:
             pdf=r[i_pdf] if str(r[i_pdf] or "").startswith("http") else None,
             text=str(r[k["description"]] or ""),
         ))
+        if stk:
+            z, st_box = out[-1], zahl(r[k["pcs/box"]])
+            z.update(e="Stk", typ=stueck_typ(desc or "battiscopa"), m2krt=st_box, m2pal=None,
+                     kgm2=r2(zahl(r[k["kg/box"]]) / st_box) if st_box and zahl(r[k["kg/box"]]) else None)
     return out
 
 
@@ -151,6 +161,27 @@ def gazzini(pfad: Path, netto_pfad: Path) -> list[dict]:
         for r in ws.iter_rows(values_only=True):
             v = [c for c in r if c is not None]
             if not v:
+                continue
+            # Stückartikel (PZ = Stück, ML = laufender Meter): Werte nach Spalten (EURO, PZ/SC, MQ/SC, KG/SC)
+            einh = next((str(c).strip() for c in v[:9] if isinstance(c, str) and str(c).strip() in ("PZ", "ML")), None)
+            if einh and "MQ" not in v[:9]:
+                ri = next(i for i, c in enumerate(r) if isinstance(c, str) and c.strip() == einh)
+                lp, stsc, kgsc = zahl(r[ri + 1]), zahl(r[ri + 2]), zahl(r[ri + 4]) if ri + 4 < len(r) else None
+                if not lp or not re.match(r"^\d{5,7}$", str(v[0]).strip()):
+                    continue
+                code, f, desc = str(v[0]).zfill(6), fmt(v[1]), str(v[2])
+                farb = str(r[3]).strip() if mit_farbe and isinstance(r[3], str) and r[3].strip() not in ("○", "△", "□", "◇") else None
+                if not farb:
+                    rest = re.sub(re.escape(serie), "", desc, flags=re.I)
+                    farb = re.split(r"\b(MOS|MOSAICO|BATTISCOPA|BATT|DECORO|DECO|GRADINO|SCALINO|LISTELLO|FRAME|Q-ROUND|ELEMENTO|\d)", rest, flags=re.I)[0]
+                laenge = max((float(z.replace(",", ".")) for z in re.findall(r"\d+(?:,\d+)?", f)), default=0) / 100
+                je = stsc * laenge if einh == "ML" and stsc and laenge else stsc
+                out.append(dict(
+                    h="Gazzini", s=titel(serie), n=titel(farb.strip(" .-")), code=code, f=f, st=st,
+                    ob=oberflaeche_de(desc, None), ob_orig="", lp=r2(lp), ek=r2(lp * KOND["gazzini"]["kom_faktor"]), ek_pal=None,
+                    ek_regel=KOND["gazzini"]["kom_regel"], m2krt=r2(je) if je else None, kgkrt=kgsc, m2pal=None,
+                    kgm2=r2(kgsc / je) if kgsc and je else None, ab="Sassuolo", bild=None, pdf=None, text=desc,
+                    e="Stk" if einh == "PZ" else "lfm", typ=stueck_typ(desc, serie + " " + farb)))
                 continue
             if isinstance(v[0], str) and v[0].startswith("SERIE"):
                 m = re.search(r"(\d+(?:,\d+)?)\s*mm", v[0])
@@ -232,12 +263,14 @@ def gruppieren(zeilen: list[dict]) -> list[dict]:
                             kgm2=z["kgm2"], m2krt=z["m2krt"], m2pal=z["m2pal"], ab=z["ab"]))
         if z.get("platte"):
             t["fm"][-1]["platte"] = True
+        if z.get("e"):
+            t["fm"][-1].update(e=z["e"], typ=z.get("typ") or "Formteil")
     out = []
     for t in fliesen.values():
         # Gazzini-Namen enthalten einzelne Punkte als Platzhalter ("Beige . R11"), die weg
         t["n"] = re.sub(r"\s+", " ", re.sub(r"(^|\s)\.(?=\s|$)", " ", t["n"])).strip()
-        t["fm"].sort(key=lambda x: (x["st"], [float(p.replace(",", ".")) for p in re.findall(r"[\d,]+", x["f"])][::-1], x["ob"]))
-        if all(x["st"] >= 18 for x in t["fm"]):
+        t["fm"].sort(key=lambda x: (bool(x.get("e")), x["st"] or 0, [float(p.replace(",", ".")) for p in re.findall(r"[\d,]+", x["f"])][::-1], x["ob"]))
+        if all((x["st"] or 0) >= 18 for x in t["fm"] if not x.get("e")) and any(not x.get("e") for x in t["fm"]):
             t["art"] = "Terrasse"
         t["id"] = re.sub(r"[^a-z0-9]+", "-", f"{t['h']} {t['s']} {t['n']}".lower()).strip("-")
         out.append(t)
