@@ -71,3 +71,18 @@ export function verpackung(regeln, h, fm, m2, nenn = f => f) {
 
 export const eur = v => (Number(v) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
 export const kurz = v => (Number(v) || 0).toLocaleString('de-DE', { maximumFractionDigits: 0 });
+
+// Lieferung zum Kunden bis Bordsteinkante (eigene Fahrzeuge), Preise brutto.
+// Stufe nach Gesamtgewicht: Grundpreis + Kilometer (einfache Strecke ab Lager) × Satz, auf volle Euro aufgerundet.
+// PLATZHALTER, bis die echten Preise in den Einstellungen bzw. in katalog.json (fracht.lieferung) stehen.
+export const LIEFER_TARIF = { stufen: [
+  { bis: 1000, name: 'bis 1 t', grund: 40, km: 1.2 },
+  { bis: 3500, name: 'bis 3,5 t', grund: 60, km: 1.8 },
+  { bis: null, name: 'über 3,5 t', grund: 90, km: 2.5 },
+] };
+export function lieferpreis(tarif, kg, km) {
+  if (!(km > 0) || !tarif?.stufen?.length) return null;
+  const s = tarif.stufen.find(x => x.bis == null || kg <= x.bis) || tarif.stufen[tarif.stufen.length - 1];
+  const betrag = Math.ceil(s.grund + km * s.km);
+  return { betrag, km, stufe: s, text: `${kurz(kg)} kg (${s.name}): ${eur(s.grund)} + ${kurz(km)} km × ${eur(s.km)}` };
+}

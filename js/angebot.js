@@ -111,7 +111,7 @@ export function erstelle(daten, bilder) {
   // ---------- Hinweise und Grüße ----------
   const gueltig = new Date(daten.datum.getTime() + 28 * 864e5);
   const hinweise = [
-    ...(daten.lieferart ? [`Lieferung: ${daten.lieferart}.`] : []),
+    ...(daten.lieferart ? [`${daten.lieferart}.`] : []),
     'Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. Lieferung nur in vollen Kartons.',
     'Farb- und Strukturabweichungen zur Ausstellungsware sind herstellungsbedingt möglich.',
     `Dieses Angebot ist gültig bis ${datum(gueltig)} (vier Wochen).`,
@@ -134,7 +134,7 @@ export function erstelle(daten, bilder) {
 }
 
 // Positionen aus dem Warenkorb bauen (Preise brutto)
-export function positionen(korb, fracht) {
+export function positionen(korb, fracht, lieferung) {
   const pos = korb.map(p => ({
     menge: p.m2, einheit: p.fm.e || 'm²', preis: p.vk ?? p.fm.vk,
     titel: `${p.t.h} ${p.t.s} ${p.t.n}${p.fm.typ ? ' ' + p.fm.typ : ''}`,
@@ -142,5 +142,6 @@ export function positionen(korb, fracht) {
       p.t.nr?.length ? 'Ausstellung Nr. ' + p.t.nr.map(n => n.nr).join(', ') : '', p.fm.code ? 'Art.-Nr. ' + p.fm.code : ''].filter(Boolean).join(', '),
   }));
   if (fracht?.mit && fracht.betrag > 0) pos.push({ menge: 1, einheit: 'psch', preis: fracht.betrag, titel: fracht.titel || 'Fracht', text: fracht.text || '' });
+  if (lieferung && lieferung.betrag > 0) pos.push({ menge: 1, einheit: 'psch', preis: lieferung.betrag, titel: 'Lieferung bis Bordsteinkante', text: lieferung.ort ? 'nach ' + lieferung.ort : '' });
   return pos;
 }
