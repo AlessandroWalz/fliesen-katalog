@@ -91,10 +91,10 @@ export function anschreiben(k) {
     ...(k.lieferzeit ? [`Die Lieferzeit erfolgt ${k.lieferzeit.trim().replace(/\.$/, '')}.`, ''] : []),
     'Bei Rückfragen stehen wir Ihnen gerne zur Verfügung.', '', 'Wir würden uns freuen, Ihren Auftrag zu erhalten.', '', 'Freundliche Grüße', '', 'Marmor-Walz GmbH'];
 }
+// Kundennr. und Projektnummer kommen erst mit der NEO-Anbindung (Kunde aus NEO übernehmen)
 export function infoblock(d, seite) {
   const k = d.kunde;
-  return [['Datum', datum(d.datum)], ['Zeichen', k.zeichen || ''], ['Seite', String(seite)], ['Projektnummer', k.projektnr || ''], ['Kundennr.', k.kundennr || ''],
-    ['Angebotsnummer', d.nummer], ['Telefon-Nr.', k.telefon || '']].filter(([a, b]) => b || ['Datum', 'Seite', 'Angebotsnummer'].includes(a));
+  return [['Datum', datum(d.datum)], ['Zeichen', k.zeichen || ''], ['Seite', String(seite)], ['Angebotsnummer', d.nummer], ['Telefon-Nr.', k.telefon || '']].filter(([a, b]) => b || ['Datum', 'Seite', 'Angebotsnummer'].includes(a));
 }
 
 // daten: { nummer, datum: Date, kunde, berater, a: aufbau(...) }; bilder: { kopf, fuss } als dataURL oder null
