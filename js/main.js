@@ -3,8 +3,9 @@ import * as db from './db.js';
 import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
+import * as etikett from './etikett.js';
 
-export const VERSION = '1.2.1';
+export const VERSION = '1.3.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -204,7 +205,7 @@ function detail(id) {
   <div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format">${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table>
   <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
-  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-fr">Zum Warenkorb</button></div></div></div></div>`;
+  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p></div></div></div>`;
   $('dlg').dataset.id = id;
   if (!$('dlg').open) $('dlg').showModal();
 }
@@ -373,6 +374,7 @@ async function einstellungen() {
 
 // ---------- Laden ----------
 function vorbereiten(kat) {
+  document.body.classList.remove('kunde');
   K = kat;
   T = kat.fliesen;
   for (const t of T) t._q = ' ' + such([t.h, t.s, t.n, t.farbe, t.optik, t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese', ...t.nr.map(n => n.nr),
@@ -393,7 +395,7 @@ async function abgleich(laut = false) {
     if (r.neu) {
       const kat = JSON.parse(await r.blob.text());
       await db.setze('katalog', kat); await db.setze('katalogEtag', r.etag);
-      vorbereiten(kat); zeigen(); toast('Katalog aktualisiert');
+      vorbereiten(kat); zeigen(); toast('Katalog aktualisiert'); linkOeffnen();
     } else if (laut) toast('Katalog ist aktuell');
     for (const teil of ['kopf', 'fuss']) {
       const e = (await db.hole(teil + 'Etag')) || '';
@@ -414,7 +416,39 @@ function leerseite() {
   status('Kein Katalog geladen');
 }
 
+// ---------- QR-Link (#artikel=…) ----------
+const LINK = 'fk-artikel';
+function linkMerken() {
+  const id = etikett.ausAdresse(location.hash);
+  if (!id) return;
+  sessionStorage.setItem(LINK, id);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+function linkOeffnen() {
+  const id = sessionStorage.getItem(LINK);
+  if (!id || !K) return;
+  sessionStorage.removeItem(LINK);
+  if (T.some(x => x.id === id)) detail(id); else toast('Diese Fliese ist nicht (mehr) im Katalog.');
+}
+// Wer ohne Firmenkonto scannt (Kunde), sieht nur Logo und Hinweis auf die Berater
+function kundenseite() {
+  document.body.classList.add('kunde');
+  $('inhalt').innerHTML = `<div class="leerseite kundenseite"><img src="icons/logo-walz.svg" alt="Marmor Walz" class="k-logo"><h1>Schön, dass Sie sich für diese Fliese interessieren.</h1><p>Bitte wenden Sie sich an einen unserer Berater. Wir stehen Ihnen gerne zur Verfügung.</p><p class="k-ma"><button class="link" id="l-an" ${od.eingerichtet() ? '' : 'disabled'}>Anmeldung für Mitarbeiter</button></p></div>`;
+  status('');
+}
+window.addEventListener('hashchange', async () => { linkMerken(); if (K) linkOeffnen(); else if (!(await od.konto())) kundenseite(); });
+async function etikettErstellen(id) {
+  const t = T.find(x => x.id === id), msg = $('d-qrmsg');
+  if (!t) return;
+  if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
+  const blob = etikett.erstelle([t]);
+  const name = `QR-Etikett ${t.s} ${t.n}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  const url = URL.createObjectURL(blob);
+  msg.innerHTML = `<a class="knopf" href="${url}" target="_blank" rel="noopener">Etikett ansehen / drucken</a> <a class="knopf" href="${url}" download="${esc(name)}">PDF speichern</a> <span class="netto">Etikett 63,5 × 38,1 mm (wie Avery L7160), oben links auf dem Blatt.</span>`;
+}
+
 async function start() {
+  linkMerken();
   const r = await od.nachAnmeldung();
   if (r && r !== 'ok') toast(r);
   const gespeichert = await db.hole('korb');
@@ -425,7 +459,8 @@ async function start() {
   if (kt && !kunde.berater) kunde.berater = kt.name || '';
   bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
   const kat = await db.hole('katalog');
-  if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; }
+  if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; linkOeffnen(); }
+  else if (!kt && sessionStorage.getItem(LINK)) kundenseite();
   else leerseite();
   if (kt) abgleich();
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
@@ -509,6 +544,7 @@ $('dlg').addEventListener('click', e => {
     a.textContent = '✓ ' + neu.toLocaleString('de-DE') + ' ' + ein(fm); a.classList.add('drin'); inp.value = '';
     angebotsNr = ''; korbSpeichern();
   }
+  if (e.target.closest('#d-qr')) etikettErstellen($('dlg').dataset.id);
   if (e.target.closest('#d-fr')) { $('dlg').close(); opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
 });
 $('fdlg').addEventListener('click', e => {

@@ -117,6 +117,25 @@ if (!process.env.KATALOG) {
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Stk'), 'Angebot zeigt Einheit Stk');
   await page.keyboard.press('Escape');
 }
+// QR-Link und Etikett
+{
+  const t0 = katalog.fliesen[0];
+  await page.goto('about:blank'); await page.goto(url + '#artikel=' + t0.id);
+  await page.waitForSelector('#dlg[open]');
+  pruefe((await page.textContent('#dlg h2')).includes(t0.n) && !page.url().includes('#artikel'), 'QR-Link öffnet die Fliese direkt');
+  await page.click('#d-qr');
+  const href = await page.getAttribute('#d-qrmsg a[download]', 'href');
+  const groesse = await page.evaluate(async h => (await (await fetch(h)).arrayBuffer()).byteLength, href);
+  pruefe(groesse > 1500, 'QR-Etikett als PDF (' + groesse + ' Byte)');
+  await page.keyboard.press('Escape');
+  // Kunde ohne Katalog und ohne Anmeldung
+  const k = await browser.newPage();
+  k.on('pageerror', e => fehler.push(e.message));
+  await k.goto(url + '#artikel=' + t0.id);
+  await k.waitForSelector('.kundenseite');
+  pruefe((await k.textContent('.kundenseite')).includes('Berater') && !(await k.isVisible('.leiste-nav')), 'Kunde sieht Logo und Hinweis auf die Berater');
+  await k.close();
+}
 if (process.env.BILD) await page.screenshot({ path: process.env.BILD });
 pruefe(fehler.length === 0, 'keine Skriptfehler ' + (fehler.join(' | ') || ''));
 await browser.close(); server.close();

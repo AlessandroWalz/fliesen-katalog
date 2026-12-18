@@ -1,1 +1,2 @@
 jsPDF 4.2.1 (npm), MIT-Lizenz
+qrcode-generator 2.0.4 (npm, Kazuhiko Arase), MIT-Lizenz: vendor/qrcode.mjs

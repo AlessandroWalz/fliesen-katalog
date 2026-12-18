@@ -391,3 +391,10 @@ body{overscroll-behavior:none;overflow-x:hidden}
 @media(max-width:600px){.papier .badr{flex-direction:column}.papier .bi{padding:8px 5% 14px}.papier .btab{font-size:11px}}
 .papier .bsum{font-size:12px}
 .lief .fopt label{flex-wrap:wrap;white-space:normal}.lief .fopt input[type=number]{flex:0 0 100px;width:100px}
+/* Kundenseite nach QR-Scan ohne Firmenkonto: nur Logo und Hinweis */
+body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
+.kundenseite{padding:0 20px}
+.kundenseite .k-logo{width:220px;max-width:70%;height:auto;margin:0 auto 28px;display:block}
+.kundenseite h1{font-size:24px}
+.kundenseite .k-ma{margin-top:48px;font-size:14px}
+.kundenseite button.link{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;cursor:pointer;padding:8px}

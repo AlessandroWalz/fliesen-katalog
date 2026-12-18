@@ -1,10 +1,10 @@
 // Service Worker: hält die App offline verfügbar. Bei jeder neuen Version VERSION erhöhen
 // (gleiche Nummer wie in js/main.js), sonst bekommen installierte Geräte die Änderung nicht.
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 const CACHE = 'fliesen-' + VERSION;
 const DATEIEN = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
-  'js/main.js', 'js/db.js', 'js/onedrive.js', 'js/fracht.js', 'js/angebot.js', 'vendor/jspdf.umd.min.js',
+  'js/main.js', 'js/db.js', 'js/onedrive.js', 'js/fracht.js', 'js/angebot.js', 'js/etikett.js', 'vendor/jspdf.umd.min.js', 'vendor/qrcode.mjs',
   'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/logo-walz.svg', 'icons/logo-walz-weiss.svg',
   'static/fonts/IBMPlexSans-400.woff2', 'static/fonts/IBMPlexSans-500.woff2', 'static/fonts/IBMPlexSans-600.woff2', 'static/fonts/IBMPlexSans-700.woff2',
 ];
