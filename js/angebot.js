@@ -78,6 +78,9 @@ export function aufbau(r, o, kunde) {
 
 export const ZAHLUNG = ['50% Anzahlung innerhalb 8 Tagen nach Auftragsvergabe;', 'Restbetrag bei Lieferung bzw. Abholung in bar oder per EC-Karte.'];
 export const HINWEIS = ['Dieses Angebot wurde anhand der Maß- bzw. Mengenangaben des Kunden erstellt.', 'Die Rücknahme von Bestellwaren ist ausgeschlossen.'];
+// Gültigkeit vier Wochen und Hinweis auf die AGB (nur online, kein PDF anhängen)
+export const gueltig = d => [`Dieses Angebot ist gültig bis ${datum(new Date(d.getTime() + 28 * 864e5))} (vier Wochen).`,
+  'Es gelten unsere Allgemeinen Geschäftsbedingungen, einsehbar unter www.marmor-walz.de/agb.'];
 export const UNTERSCHRIFT = 'Sollte unser Angebot Ihren Vorstellungen entsprechen, können Sie es hier unterschreiben und uns per Post, Fax oder E-Mail zusenden. Im Anschluss erhalten Sie zeitnah eine Auftragsbestätigung.';
 export const abholText = kg => `Gesamtgewicht der Ware ca. ${(Math.ceil((kg || 0) / 10) * 10).toLocaleString('de-DE')} kg. Bitte kommen Sie zur Abholung mit einem dafür geeigneten Fahrzeug bzw. Anhänger.`;
 export function anschreiben(k) {
@@ -169,14 +172,14 @@ export function erstelle(daten, bilder) {
   linie(wx, y + 26, RECHTS + 2);
   text('Endsumme', sx, y + 44); text(eur(a.ende), RECHTS + 2, y + 44, { rechts: true });
   linie(wx, y + 50, RECHTS + 2); linie(wx, y + 52.5, RECHTS + 2);
-  y += 100;
+  y += 88;
 
   // ---------- Bedingungen und Unterschrift ----------
-  const block = [['Zahlungsbedingungen:', true], ['', false], ...ZAHLUNG.map(t => [t, false]), ['', false], ...HINWEIS.map(t => [t, false]),
+  const block = [['Zahlungsbedingungen:', true], ['', false], ...ZAHLUNG.map(t => [t, false]), ['', false], ...HINWEIS.map(t => [t, false]), ['', false], ...gueltig(daten.datum).map(t => [t, false]),
     ...(a.abholung ? [['', false], [abholText(a.kg), false]] : []), ['', false], [UNTERSCHRIFT, true], ['', false], ['Auftrag erteilt:', true]];
   const bz = block.flatMap(([t, f]) => t ? umbrechen(t, RECHTS - LINKS, 10, f).map(x => [x, f]) : [['', false]]);
-  if (y + bz.length * 11 + 40 > H - FUSS_H - 20) kopfFolge();
-  for (const [t, f] of bz) { if (t) text(t, LINKS, y, { fett: f }); y += t ? 11 : 9; }
+  if (y + bz.length * 11 + 34 > H - FUSS_H - 8) kopfFolge();
+  for (const [t, f] of bz) { if (t) text(t, LINKS, y, { fett: f }); y += t ? 11 : 7; }
   y += 22; linie(LINKS, y, 476, 0.5); y += 11;
   text('Ort, Datum', LINKS, y); text('Unterschrift Auftraggeber', 248, y);
   return doc.output('blob');

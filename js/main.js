@@ -291,7 +291,7 @@ function vorschau(r) {
   <div class="blatt">${kopf}<div class="bi">${bilder?.kopf ? '' : '<div class="babs">Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim</div>'}<div class="badr"><div>${adr.slice(0, 2).map(esc).join('<br>')}</div><div>Angebotsnummer&nbsp; : ${esc(d.nummer)}<br>Seite 2</div></div>
   <table class="btab"><thead><tr><th>Pos.</th><th>Menge Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody><tr><td colspan="5" class="buet">Übertrag: ${eur(0)}</td></tr>${a.zeilen.map(zeile).join('')}</tbody></table>
   <table class="bsum"><tr><td>Summe</td><td>${eur(a.netto)}</td></tr><tr><td>19,00 % MwSt.</td><td>${eur(a.mwst)}</td></tr><tr class="end"><td>Endsumme</td><td>${eur(a.ende)}</td></tr></table>
-  <p><b>Zahlungsbedingungen:</b></p><p>${angebot.ZAHLUNG.map(esc).join('<br>')}</p><p>${angebot.HINWEIS.map(esc).join('<br>')}</p>${a.abholung ? `<p>${esc(angebot.abholText(a.kg))}</p>` : ''}
+  <p><b>Zahlungsbedingungen:</b></p><p>${angebot.ZAHLUNG.map(esc).join('<br>')}</p><p>${angebot.HINWEIS.map(esc).join('<br>')}</p><p>${angebot.gueltig(d.datum).map(esc).join('<br>')}</p>${a.abholung ? `<p>${esc(angebot.abholText(a.kg))}</p>` : ''}
   <p><b>${esc(angebot.UNTERSCHRIFT)}</b></p><p><b>Auftrag erteilt:</b></p><div class="bunterschrift"><span>Ort, Datum</span><span>Unterschrift Auftraggeber</span></div></div>${fuss}</div>`;
 }
 function nummer() {

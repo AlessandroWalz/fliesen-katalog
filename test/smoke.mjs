@@ -94,6 +94,7 @@ if (!process.env.KATALOG) {
   await page.click('#fdlg .steps [data-step="0"]'); await page.click('#fdlg .seg2 label:has-text("Abholung")'); await page.waitForTimeout(100); await page.click('#fdlg .steps [data-step="2"]');
   const pap = await page.locator('#fdlg .papier').textContent();
   pruefe(pap.includes('Abholung in Bornheim von:') && pap.includes('Gesamtgewicht der Ware ca. 1.880 kg') && pap.includes('Eventualposition (nicht im Angebot enthalten)') && pap.includes('E.P.'), 'Abholung: Überschrift, Gesamtgewicht, Lieferung als Eventualposition');
+  pruefe(pap.includes('(vier Wochen)') && pap.includes('einsehbar unter www.marmor-walz.de/agb.'), 'Gültigkeit vier Wochen und AGB-Hinweis');
   await page.click('#pdf');
   const link = await page.waitForSelector('#pdfmsg a[download]');
   const dl = await Promise.all([page.waitForEvent('download'), link.click()]);
