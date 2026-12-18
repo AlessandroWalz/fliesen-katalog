@@ -2,12 +2,12 @@
 import re
 
 FARBEN = [  # Reihenfolge wichtig: Spezielles zuerst
-    ("Anthrazit", r"antracite|anthrazit|graphite|grafite|piombo|ebano|iron|lava|basalto moro|dark grey|smoke"),
+    ("Anthrazit", r"antracite|anthracite|anthrazit|graphite|grafite|piombo|ebano|iron|lava|basalto moro|dark grey|smoke"),
     ("Schwarz", r"\bnero\b|black|noir|marquinia|ink|licorice|dark emperador|sahara noir|basalto nero"),
     ("Weiß", r"bianco|white|blanc|ivory|avorio|statuario|calacatta|thassos|carrara|talc|chalk|panda|alaska|lumen|onice bianco|altissimo|cloud|uni ice|plaster|calce"),
-    ("Grau", r"grey|gray|grigio|silver|argento|perla|pearl|cenere|cemento|steel|crete|dove|fog|storm|tortora|silicio|pietra di vals|piasentina|bardiglio|daino"),
-    ("Beige", r"beige|crema|cremo|sabbia|sand|greige|travertin|limestone|botticino|nude|tan|taupe|brume|sabula|portland|miele|almond|dorato|gold|ivoire|perlato"),
-    ("Braun", r"brown|marrone|noce|rovere|oak|quercia|moka|mocca|tobacco|umber|earth|mud|wood|jatoba|palissandro|bronze|teak|biarritz"),
+    ("Grau", r"grey|gray|grigio|silver|argento|perla|pearl|cenere|cemento|steel|crete|dove|fog|storm|tortora|silicio|pietra di vals|pietra di lavis|bagnolo|pietra di barge|ardesia|piasentina|bardiglio|daino"),
+    ("Beige", r"beige|crema|cremo|sabbia|sand|greige|travertin|limestone|botticino|nude|tan|taupe|brume|sabula|portland|miele|almond|dorato|gold|ivoire|perlato|clay|cream|honey|avana|bressa|bone"),
+    ("Braun", r"brown|marrone|noce|rovere|oak|quercia|moka|mocca|tobacco|umber|earth|mud|wood|jatoba|palissandro|bronze|teak|biarritz|walnut|coffee|caramel"),
     ("Grün", r"verde|green|emerald|sage|amazonite"),
     ("Blau", r"blu|blue|azul|azure|navy|bateig|sodalite"),
     ("Rot", r"rosso|red|marsala|brick|cotto|terracotta|orange|pesca"),
