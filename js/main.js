@@ -117,9 +117,10 @@ let kontakte = {};
 const telLink = t => t ? `<a href="tel:${esc(t.replace(/[^+\d]/g, ''))}">${esc(t)}</a>` : '';
 const person = p => `<li>${p.rolle ? `<span class="rolle">${esc(p.rolle)}</span>` : ''}<b>${esc(p.name)}</b>${p.tel ? `<span><i>Tel.</i>${telLink(p.tel)}</span>` : ''}${p.mobil ? `<span><i>Mobil</i>${telLink(p.mobil)}</span>` : ''}${p.mail ? `<span><i>Mail</i><a href="mailto:${esc(p.mail)}">${esc(p.mail)}</a></span>` : ''}${p.offen ? `<span class="offen">${esc(p.offen)}</span>` : ''}</li>`;
 function kontaktBlock(h) {
-  const k = kontakte[h]; if (!k) return '';
-  const teil = (titel, l) => l?.length ? `<div class="kt"><p class="kt-titel">${titel}</p><ul>${l.map(person).join('')}</ul></div>` : '';
-  return `<div class="kontakte">${teil('Ansprechpartner im Werk', k.werk)}${teil('Vertreter', k.vertreter)}</div>`;
+  const k = kontakte[h] || {};
+  // Werk und Vertreter als eigene Zeilen der Karte: Vertreter stehen so bei allen Herstellern unten auf gleicher Höhe
+  const teil = (cls, titel, l) => `<div class="kontakte ${cls}">${l?.length ? `<p class="kt-titel">${titel}</p><ul>${l.map(person).join('')}</ul>` : ''}</div>`;
+  return teil('kt-werk', 'Ansprechpartner im Werk', k.werk) + teil('kt-vertreter', 'Vertreter', k.vertreter);
 }
 async function kontakteLaden() {
   const r = await od.holeAusApp('kontakte.json', (await db.hole('kontakteEtag')) || '');
