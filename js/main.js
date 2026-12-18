@@ -5,7 +5,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -374,9 +374,9 @@ function nummernSuche(e) {
   if (alt) {
     $('nrmsg').innerHTML = `<span class="altnr">Nr. ${esc(alt.nr)}: ${esc(alt.name)}${alt.serie ? ' (' + esc(alt.serie) + ')' : ''}, ${esc(alt.hersteller || '')}. Nicht in den Preislisten 2026 gefunden.</span>`;
     $('q').value = alt.name.split(/\s+/)[0] || ''; zeigen();
-  } else if (/[a-zäöü]{3,}/i.test($('nr').value)) {
+  } else if (/[a-zäöü]{2,}/i.test($('nr').value)) {
     // Name statt Nummer eingegeben: normale Suche
-    $('q').value = $('nr').value.trim(); $('nr').value = ''; $('nrmsg').textContent = 'Keine Nummer, gesucht nach Name.';
+    $('q').value = $('nr').value.trim(); $('nr').value = ''; $('nrmsg').textContent = 'Keine Nummer, gesucht nach Name bzw. Kürzel.';
     FAC.forEach(([x]) => sel[x].clear()); alleZeigen = false; zeigen(); document.body.classList.remove('fo');
   } else $('nrmsg').textContent = `Keine ${wort} mit Nr. ${$('nr').value.trim()}.`;
 }
