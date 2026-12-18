@@ -115,7 +115,7 @@ const LOGOS = { Ariostea: 'ariostea', Gazzini: 'gazzini', Keope: 'keope', Mirage
 const logo = h => LOGOS[h] ? `<span class="hlogo ${LOGOS[h]}"><img src="icons/hersteller/${LOGOS[h]}.png" alt="${esc(h)}"></span>` : `<span class="hlogo leer"><b>${esc(h)}</b></span>`;
 let kontakte = {};
 const telLink = t => t ? `<a href="tel:${esc(t.replace(/[^+\d]/g, ''))}">${esc(t)}</a>` : '';
-const person = p => `<li><b>${esc(p.name)}</b>${p.rolle ? `<span class="rolle">${esc(p.rolle)}</span>` : ''}${p.tel ? `<span><i>Tel.</i>${telLink(p.tel)}</span>` : ''}${p.mobil ? `<span><i>Mobil</i>${telLink(p.mobil)}</span>` : ''}${p.mail ? `<span><i>Mail</i><a href="mailto:${esc(p.mail)}">${esc(p.mail)}</a></span>` : ''}${p.offen ? `<span class="offen">${esc(p.offen)}</span>` : ''}</li>`;
+const person = p => `<li>${p.rolle ? `<span class="rolle">${esc(p.rolle)}</span>` : ''}<b>${esc(p.name)}</b>${p.tel ? `<span><i>Tel.</i>${telLink(p.tel)}</span>` : ''}${p.mobil ? `<span><i>Mobil</i>${telLink(p.mobil)}</span>` : ''}${p.mail ? `<span><i>Mail</i><a href="mailto:${esc(p.mail)}">${esc(p.mail)}</a></span>` : ''}${p.offen ? `<span class="offen">${esc(p.offen)}</span>` : ''}</li>`;
 function kontaktBlock(h) {
   const k = kontakte[h]; if (!k) return '';
   const teil = (titel, l) => l?.length ? `<div class="kt"><p class="kt-titel">${titel}</p><ul>${l.map(person).join('')}</ul></div>` : '';

@@ -433,7 +433,7 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
 .kontakte li{display:flex;flex-direction:column;gap:1px;line-height:1.35}
 .kontakte li span i{font-style:normal;color:var(--muted);display:inline-block;min-width:44px}
 .kontakte li b{font-weight:600;font-size:14px}
-.kontakte .rolle{color:var(--muted)}
+.kontakte .rolle{color:var(--muted);font-size:12px;font-weight:400}
 .kontakte a{color:var(--primary);text-decoration:none;word-break:break-all}
 .kontakte a:hover{text-decoration:underline}
 .kontakte .offen{color:#B26B00;font-style:italic}
