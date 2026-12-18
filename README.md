@@ -22,6 +22,12 @@ Aufbau wie das Notizbuch: läuft im Browser, offline nutzbar, Microsoft-Anmeldun
   gespeichert in OneDrive „MW Fliesen-Katalog/App/nummern.json“ (nur wer dort schreiben darf), die Nummernsuche findet sie.
 - Knopf „Kundenblatt“: A4 mit Logo, Nummer, Farbe, Optik und Formaten, ohne Hersteller, Originalnamen und Preise (Preisspalte zum Ausfüllen von Hand).
 
+## Hersteller-Logos und Ansprechpartner (ab Version 1.5.0)
+- Startseite: über jedem Hersteller das Original-Logo (`icons/hersteller/*.png`, aus den Preislisten ausgeschnitten) im weißen Feld gleicher Höhe,
+  darunter Ansprechpartner im Werk und Vertreter mit Telefon und Mail zum Antippen.
+- Kontaktdaten stehen **nicht** im Repo, sondern in OneDrive „MW Fliesen-Katalog/App/kontakte.json“ (`hersteller` → `werk`/`vertreter` mit `name`, `rolle`, `tel`, `mobil`, `mail`).
+  Die Datei darf von Hand geändert werden, die App holt sie beim nächsten Abgleich.
+
 ## Design NEO (ab Version 1.1.0)
 - Farben **nur** über die Variablen oben in `app.css` (Werte aus walz-erp `static/css/walz.css`), nie fest im Code.
   Ausnahme: das Angebot auf Firmenpapier (`--papier…`) bleibt immer weiß, das PDF ist unverändert.

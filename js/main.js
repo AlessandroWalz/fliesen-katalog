@@ -5,7 +5,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.4.2';
+export const VERSION = '1.5.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -110,6 +110,22 @@ const marge = x => (x.vk / MWST - x.ek) / (x.vk / MWST);
 const H_ORDNUNG = ['Ariostea', 'Mirage', 'Gazzini', 'Keope'];
 const hRang = h => { const i = H_ORDNUNG.indexOf(h); return i < 0 ? 99 : i; };
 
+// Hersteller-Logos (icons/hersteller/<name>.png, alle im gleichen Feld) und Ansprechpartner (kontakte.json im OneDrive-Ordner App)
+const LOGOS = { Ariostea: 'ariostea', Gazzini: 'gazzini', Keope: 'keope', Mirage: 'mirage' };
+const logo = h => LOGOS[h] ? `<span class="hlogo ${LOGOS[h]}"><img src="icons/hersteller/${LOGOS[h]}.png" alt="${esc(h)}"></span>` : `<span class="hlogo leer"><b>${esc(h)}</b></span>`;
+let kontakte = {};
+const telLink = t => t ? `<a href="tel:${esc(t.replace(/[^+\d]/g, ''))}">${esc(t)}</a>` : '';
+const person = p => `<li><b>${esc(p.name)}</b>${p.rolle ? `<span class="rolle">${esc(p.rolle)}</span>` : ''}${p.tel ? `<span><i>Tel.</i>${telLink(p.tel)}</span>` : ''}${p.mobil ? `<span><i>Mobil</i>${telLink(p.mobil)}</span>` : ''}${p.mail ? `<span><i>Mail</i><a href="mailto:${esc(p.mail)}">${esc(p.mail)}</a></span>` : ''}${p.offen ? `<span class="offen">${esc(p.offen)}</span>` : ''}</li>`;
+function kontaktBlock(h) {
+  const k = kontakte[h]; if (!k) return '';
+  const teil = (titel, l) => l?.length ? `<div class="kt"><p class="kt-titel">${titel}</p><ul>${l.map(person).join('')}</ul></div>` : '';
+  return `<div class="kontakte">${teil('Ansprechpartner im Werk', k.werk)}${teil('Vertreter', k.vertreter)}</div>`;
+}
+async function kontakteLaden() {
+  const r = await od.holeAusApp('kontakte.json', (await db.hole('kontakteEtag')) || '');
+  if (r.neu) { kontakte = JSON.parse(await r.blob.text()).hersteller || {}; await db.setze('kontakte', kontakte); await db.setze('kontakteEtag', r.etag); if (K) zeigen(); }
+}
+
 // Startseite ohne Filter: Hersteller → Serien → Fliesen
 let alleZeigen = false;
 const nurSel = (...k) => FAC.every(([x]) => k.includes(x) || !sel[x].size);
@@ -120,8 +136,8 @@ function uebersicht() {
   if (q || !ohnePreis() || alleZeigen) return false;
   if (nurSel() ) {
     const hs = [...new Set(T.map(t => t.h))].sort((a, b) => hRang(a) - hRang(b) || a.localeCompare(b));
-    $('inhalt').innerHTML = `<h1>Hersteller</h1><div class="kacheln">${hs.map(h => { const ts = T.filter(t => t.h === h);
-      return `<button class="kachel" data-h="${esc(h)}"><b>${esc(h)}</b><span>${kurz(new Set(ts.map(t => t.s)).size)} Serien · ${kurz(ts.length)} Fliesen</span><span>ab ${eur(abPreis(ts))}/m²</span></button>`; }).join('')}</div>
+    $('inhalt').innerHTML = `<h1>Hersteller</h1><div class="kacheln hkacheln">${hs.map(h => { const ts = T.filter(t => t.h === h);
+      return `<div class="hkarte"><button class="kachel" data-h="${esc(h)}">${logo(h)}<b>${esc(h)}</b><span>${kurz(new Set(ts.map(t => t.s)).size)} Serien · ${kurz(ts.length)} Fliesen</span><span>ab ${eur(abPreis(ts))}/m²</span></button>${kontaktBlock(h)}</div>`; }).join('')}</div>
       <p class="m" style="margin-top:18px"><button class="knopf" id="alle">Alle Fliesen anzeigen</button></p>`;
     return true;
   }
@@ -414,6 +430,7 @@ async function abgleich(laut = false) {
       vorbereiten(kat); zeigen(); toast('Katalog aktualisiert'); linkOeffnen();
     } else if (laut) toast('Katalog ist aktuell');
     try { await nummernLaden(); } catch { /* nummern.json optional */ }
+    try { await kontakteLaden(); } catch { /* kontakte.json optional */ }
     for (const teil of ['kopf', 'fuss']) {
       const e = (await db.hole(teil + 'Etag')) || '';
       const b = await od.holeAusApp(teil + '.jpg', e);
@@ -518,6 +535,7 @@ async function start() {
   if (kt && !kunde.berater) kunde.berater = (kt.name || '').split('||')[0].trim();  // „Alessandro Walz || Marmor-Walz GmbH“ → Name
   bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
   nummern = (await db.hole('nummern')) || {};
+  kontakte = (await db.hole('kontakte')) || {};
   const kat = await db.hole('katalog');
   if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; linkOeffnen(); }
   else if (!kt && sessionStorage.getItem(LINK)) kundenseite();
