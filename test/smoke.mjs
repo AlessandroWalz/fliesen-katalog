@@ -89,11 +89,11 @@ if (!process.env.KATALOG) {
   await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');
   await page.click('#fdlg .d-fuss [data-step="2"]');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Sehr geehrte Familie Muster,'), 'Vorschau mit Anrede');
-  pruefe((await page.locator('#fdlg .papier').textContent()).includes('40,00 €'), 'Angebot nimmt den freien VK (40,00 € brutto)');
+  pruefe((await page.locator('#fdlg .papier').textContent()).includes('33,61 €') && (await page.locator('#fdlg .papier').textContent()).includes('19,00 % MwSt.'), 'Angebot netto wie Vorlage: freier VK 33,61 € netto, Summe, MwSt., Endsumme');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Lieferung bis Bordsteinkante') && (await page.locator('#fdlg .papier').textContent()).includes('96,00 €'), 'Angebot mit Position Lieferung bis Bordsteinkante 96 €');
   await page.click('#fdlg .steps [data-step="0"]'); await page.click('#fdlg .seg2 label:has-text("Abholung")'); await page.waitForTimeout(100); await page.click('#fdlg .steps [data-step="2"]');
   const pap = await page.locator('#fdlg .papier').textContent();
-  pruefe(!pap.includes('Bordsteinkante') && pap.includes('Gesamtgewicht der Ware beträgt ca. 1.880 kg') && pap.includes('Abgabe nur in vollen Kartons'), 'Abholung: kein Liefertext, Gesamtgewicht und Fahrzeughinweis');
+  pruefe(pap.includes('Abholung in Bornheim von:') && pap.includes('Gesamtgewicht der Ware ca. 1.880 kg') && pap.includes('Eventualposition (nicht im Angebot enthalten)') && pap.includes('E.P.'), 'Abholung: Überschrift, Gesamtgewicht, Lieferung als Eventualposition');
   await page.click('#pdf');
   const link = await page.waitForSelector('#pdfmsg a[download]');
   const dl = await Promise.all([page.waitForEvent('download'), link.click()]);

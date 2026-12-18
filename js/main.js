@@ -30,7 +30,7 @@ FAC.forEach(([k]) => sel[k] = new Set());
 const offen = new Set(['h', 'farbe', 'f']);
 let anzahl = SEITE, nrArt = 'Fliese';
 let korb = [];             // [{ id, i, m2 }]
-const opt = { zeit: false, avis: false, frMit: true, frBetrag: null, schritt: 0, treibstoff: null,
+const opt = { zeit: false, avis: false, frMit: true, frNetto: null, schritt: 0, treibstoff: null,
   lief: 'lieferung', lfManuell: false, lfBetrag: null, lfOrt: '', km: null };  // Lieferung zum Kunden bis Bordsteinkante oder Abholung
 // Automatische Lieferpreise (Gewicht + km) erst einschalten, wenn eigene Preise feststehen (Entscheidung 18.12.)
 const AUTO_LIEFERUNG = false;
@@ -214,39 +214,39 @@ const STEPS = ['Warenkorb', 'Kunde', 'Angebot'];
 function rechnen() {
   const pos = korb.map(k => { const t = T.find(x => x.id === k.id); const fm = t?.fm[k.i]; if (!t || !fm) return null; const vk = k.vkb != null ? k.vkb : k.vkn != null ? Math.round(k.vkn * MWST * 100) / 100 : fm.vk; return { ...k, t, fm, vk, vkn: k.vkb == null && k.vkn != null ? k.vkn : vk / MWST, frei: k.vkb != null || k.vkn != null, kg: k.m2 * fracht.kgJeM2(fm), sum: Math.round(k.m2 * vk * 100) / 100 }; }).filter(Boolean);
   const fr = fracht.berechne(pos.map(p => ({ hersteller: p.t.h, ab: p.fm.ab, kg: p.kg, verp: fracht.verpackung(K.verpackung, p.t.h, p.fm, p.m2, nennFormat) })), K.fracht, { zeitfenster: opt.zeit, avis: opt.avis, pavullo: opt.pavullo, einzel: opt.einzel, treibstoff: opt.treibstoff ?? undefined });
-  const frVK = opt.frBetrag != null ? opt.frBetrag : Math.ceil(fr.summe * MWST);
+  const frNetto = opt.frNetto != null ? opt.frNetto : Math.ceil(fr.summe);
   const ware = pos.reduce((a, p) => a + p.sum, 0), m2 = pos.reduce((a, p) => a + (p.fm.e ? 0 : p.m2), 0), zub = pos.filter(p => p.fm.e).length;
   const ek = pos.reduce((a, p) => a + p.m2 * p.fm.ek, 0) + fr.summe;
   const lf = lieferung(fr.kg);
-  return { pos, fr, frVK, ware, m2, zub, ek, lf, ges: ware + (opt.frMit && pos.length ? frVK : 0) + (lf?.betrag || 0) };
+  const r = { pos, fr, frNetto, ware, m2, zub, ek, lf, lfNetto: lf?.betrag || 0 };
+  r.a = angebot.aufbau(r, opt, kunde);
+  r.ges = pos.length ? r.a.ende : 0;
+  return r;
 }
 // Lieferung zum Kunden: Abholung (0 €), Preis von Hand oder aus Tarif nach Gewicht und Entfernung
 function lieferung(kg) {
-  if (opt.lief === 'abholung') return null;
+  if (opt.lief === 'abholung') return opt.lfBetrag > 0 ? { betrag: opt.lfBetrag, ep: true } : null;  // Lieferung nur als Eventualposition
   const ort = opt.lfOrt || kunde.ort || '';
   if (opt.lfManuell || !AUTO_LIEFERUNG) return { betrag: opt.lfBetrag || 0, ort, text: '' };
   const b = fracht.lieferpreis(tarif(), kg, opt.km ?? kmListe[plzAus(ort)]);
   return b ? { ...b, ort } : { betrag: 0, ort, text: '', fehlt: true };
 }
 const LAGER = 'Hornbachstraße 3, 76879 Bornheim';
-// Hinweis unter dem Angebot: Lieferung bis Bordsteinkante, oder bei Abholung Gesamtgewicht und passendes Fahrzeug
-const lieferText = kg => opt.lief === 'abholung'
-  ? `Abholung in unserem Lager in Bornheim. Das Gesamtgewicht der Ware beträgt ca. ${kurz(Math.ceil((kg || 0) / 10) * 10)} kg, bitte kommen Sie mit einem dafür geeigneten Fahrzeug bzw. Anhänger.`
-  : 'Lieferung bis Bordsteinkante.';
-const kartonText = () => `Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. ${opt.lief === 'abholung' ? 'Abgabe' : 'Lieferung'} nur in vollen Kartons.`;
 function lieferBlock(r) {
   const ab = opt.lief === 'abholung', lf = r.lf, ort = opt.lfOrt || kunde.ort || '', km = opt.km ?? kmListe[plzAus(ort)] ?? '';
   const ziel = [kunde.strasse, ort].filter(Boolean).join(', ');
   const karte = ort ? `<a class="knopf klein" href="https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(LAGER)}&destination=${encodeURIComponent(ziel + ', Deutschland')}&travelmode=driving" target="_blank" rel="noopener">Strecke in Google Maps</a>` : '';
   return `<div class="fsum lief"><p class="lbl2">Lieferung zum Kunden</p>
   <div class="seg seg2" role="radiogroup" aria-label="Abholung oder Lieferung"><label class="${ab ? 'an' : ''}"><input type="radio" name="lief" value="abholung" ${ab ? 'checked' : ''}>Abholung</label><label class="${ab ? '' : 'an'}"><input type="radio" name="lief" value="lieferung" ${ab ? '' : 'checked'}>Lieferung bis Bordsteinkante</label></div>
-  ${ab ? '<p class="m">Der Kunde holt die Ware in unserem Lager in Bornheim ab. Im Angebot steht keine Lieferposition.</p>' : `
+  ${ab ? `<p class="m">Der Kunde holt die Ware in Bornheim ab. Im Angebot stehen das Gesamtgewicht (ca. ${kurz(Math.ceil(r.fr.kg / 10) * 10)} kg) und der Hinweis auf ein geeignetes Fahrzeug.</p>
+  <div class="fopt"><label>Lieferung als Eventualposition <input type="number" id="lf-betrag" min="0" step="1" inputmode="decimal" value="${opt.lfBetrag || ''}" placeholder="leer = keine"> € netto</label></div>
+  <p class="m">Eine Eventualposition steht im Angebot mit „E.P.“ und zählt nicht zur Summe.</p>` : `
   ${AUTO_LIEFERUNG ? `<div class="fopt"><label><input type="radio" name="lfart" value="auto" ${opt.lfManuell ? '' : 'checked'}> Preis berechnen</label><label><input type="radio" name="lfart" value="hand" ${opt.lfManuell ? 'checked' : ''}> Preis selbst eingeben</label></div>` : ''}
-  ${opt.lfManuell || !AUTO_LIEFERUNG ? `<div class="fopt"><label>Lieferung <input type="number" id="lf-betrag" min="0" step="1" inputmode="decimal" value="${opt.lfBetrag ?? ''}" placeholder="0"> € brutto</label></div>` : `
+  ${opt.lfManuell || !AUTO_LIEFERUNG ? `<div class="fopt"><label>Lieferung <input type="number" id="lf-betrag" min="0" step="1" inputmode="decimal" value="${opt.lfBetrag ?? ''}" placeholder="0"> € netto</label></div>` : `
   <div class="fopt"><label>PLZ und Ort <input type="text" id="lf-ort" class="lf-ort" value="${esc(ort)}" placeholder="z. B. 76829 Landau" autocomplete="off"></label><label>Entfernung <input type="number" id="lf-km" min="0" step="1" inputmode="numeric" value="${km}" placeholder="km"> km einfach</label>${karte}</div>
   ${lf?.fehlt ? '<p class="m">Entfernung eintragen, dann rechnet die App den Preis aus Gewicht und Kilometern. Die Kilometer merkt sich die App je PLZ.</p>' : `<table><tbody><tr><td>${esc(lf.text)}</td><td class="r">${eur(lf.betrag)}</td></tr></tbody></table>`}
   ${tarif() === fracht.LIEFER_TARIF ? '<p class="m warn">Platzhalter-Tarif: bitte unter Einstellungen die echten Lieferpreise eintragen.</p>' : ''}`}
-  <div class="tot"><span>Lieferung brutto</span><span>${eur(lf?.betrag || 0)}</span></div>`}</div>`;
+  <div class="tot"><span>Lieferung netto</span><span>${eur(lf?.betrag || 0)}</span></div>`}</div>`;
 }
 async function korbSpeichern() { $('fr-n').textContent = korb.length || ''; await db.setze('korb', { korb, opt, kunde }); }
 
@@ -257,17 +257,17 @@ function korbZeigen() {
   const kopf = `<h2>Angebot erstellen</h2><div class="steps">${STEPS.map((n, i) => `<button data-step="${i}" class="${i === s ? 'an' : ''}" ${i > 0 && !korb.length ? 'disabled' : ''}>${i + 1}. ${n}</button>`).join('')}</div>`;
   let inhalt = '';
   if (s === 0) {
-    inhalt = r.pos.length ? `<table class="fpos"><thead><tr><th>Fliese</th><th class="r">Menge</th><th class="r ekc">EK netto</th><th class="r ekc">Aufschlag €</th><th class="r ekc">Marge</th><th class="r">VK netto</th><th class="r">VK brutto</th><th class="r">Summe brutto</th></tr></thead><tbody>${r.pos.map((p, n) => { const auf = p.vkn - p.fm.ek; return `<tr><td class="pn"><button class="add weg" data-weg="${n}" title="Entfernen" aria-label="Entfernen">✕</button><b class="fn">${esc(p.t.s)} ${esc(p.t.n)}</b><span class="u">${esc(p.t.h)} · ${p.fm.typ ? esc(p.fm.typ) + ' ' : ''}${esc(p.fm.f)}${p.fm.st ? ' · ' + mm(p.fm.st) : ''}${p.t.nr.length ? ' · ' + esc(nrText(p.t)) : ''}${p.fm.ab === 'Vetschau' ? ' · ab Vetschau' : ''}</span><span class="u">${p.fm.e ? (p.fm.m2krt ? `Karton = ${menge(p.fm.m2krt)} ${p.fm.e}` : '') : p.fm.m2krt ? `${kartons(p.fm, p.m2)} ${einheit(p.fm)}${kartons(p.fm, p.m2) === 1 ? '' : (p.fm.platte ? 'n' : 's')} à ${String(p.fm.m2krt).replace('.', ',')} m²` : 'Kartongröße fehlt, nicht gerundet'}</span></td>${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${p.m2}" data-n="${n}" aria-label="Menge in ${ein(p.fm)}">`, ein(p.fm), 'Menge', 'r')}${zelle(eur(p.fm.ek), 'je ' + ein(p.fm), 'EK netto', 'r ekc')}${zelle(`<input type="number" step="0.01" inputmode="decimal" value="${Math.round(auf * 100) / 100}" data-auf="${n}" aria-label="Aufschlag in Euro je ${ein(p.fm)}">`, `${p.fm.ek ? kurz(Math.round(auf / p.fm.ek * 1000) / 10) : 0} % auf EK`, 'Aufschlag €', 'r ekc')}${zelle(`<input type="number" step="1" inputmode="decimal" value="${p.vkn ? Math.round(auf / p.vkn * 1000) / 10 : 0}" data-marge="${n}" aria-label="Marge in Prozent">`, '% vom VK', 'Marge', 'r ekc')}${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${Math.round(p.vkn * 100) / 100}" data-vkn="${n}" aria-label="VK netto je ${ein(p.fm)}" class="${p.frei && p.vkb == null ? 'frei' : ''}">`, 'netto je ' + ein(p.fm), 'VK netto', 'r')}${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${Math.round(p.vk * 100) / 100}" data-vkb="${n}" aria-label="VK brutto je ${ein(p.fm)}" class="${p.vkb != null ? 'frei' : ''}">`, 'brutto je ' + ein(p.fm), 'VK brutto', 'r')}${zelle(`<b>${eur(p.sum)}</b>`, p.frei ? `<button class="liste" data-liste="${n}">Liste ${eur(p.fm.vk)}</button>` : 'Listenpreis', 'Summe brutto', 'r')}</tr>`; }).join('')}</tbody></table>
+    inhalt = r.pos.length ? `<table class="fpos"><thead><tr><th>Fliese</th><th class="r">Menge</th><th class="r ekc">EK netto</th><th class="r ekc">Aufschlag €</th><th class="r ekc">Marge</th><th class="r">VK netto</th><th class="r">VK brutto</th><th class="r">Summe brutto</th></tr></thead><tbody>${r.pos.map((p, n) => { const auf = p.vkn - p.fm.ek; return `<tr><td class="pn"><button class="add weg" data-weg="${n}" title="Entfernen" aria-label="Entfernen">✕</button><b class="fn">${esc(p.t.s)} ${esc(p.t.n)}</b><input class="raum" data-raum="${n}" value="${esc(p.raum || '')}" placeholder="Raum, z. B. Bad" aria-label="Raum"><span class="u">${esc(p.t.h)} · ${p.fm.typ ? esc(p.fm.typ) + ' ' : ''}${esc(p.fm.f)}${p.fm.st ? ' · ' + mm(p.fm.st) : ''}${p.t.nr.length ? ' · ' + esc(nrText(p.t)) : ''}${p.fm.ab === 'Vetschau' ? ' · ab Vetschau' : ''}</span><span class="u">${p.fm.e ? (p.fm.m2krt ? `Karton = ${menge(p.fm.m2krt)} ${p.fm.e}` : '') : p.fm.m2krt ? `${kartons(p.fm, p.m2)} ${einheit(p.fm)}${kartons(p.fm, p.m2) === 1 ? '' : (p.fm.platte ? 'n' : 's')} à ${String(p.fm.m2krt).replace('.', ',')} m²` : 'Kartongröße fehlt, nicht gerundet'}</span></td>${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${p.m2}" data-n="${n}" aria-label="Menge in ${ein(p.fm)}">`, ein(p.fm), 'Menge', 'r')}${zelle(eur(p.fm.ek), 'je ' + ein(p.fm), 'EK netto', 'r ekc')}${zelle(`<input type="number" step="0.01" inputmode="decimal" value="${Math.round(auf * 100) / 100}" data-auf="${n}" aria-label="Aufschlag in Euro je ${ein(p.fm)}">`, `${p.fm.ek ? kurz(Math.round(auf / p.fm.ek * 1000) / 10) : 0} % auf EK`, 'Aufschlag €', 'r ekc')}${zelle(`<input type="number" step="1" inputmode="decimal" value="${p.vkn ? Math.round(auf / p.vkn * 1000) / 10 : 0}" data-marge="${n}" aria-label="Marge in Prozent">`, '% vom VK', 'Marge', 'r ekc')}${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${Math.round(p.vkn * 100) / 100}" data-vkn="${n}" aria-label="VK netto je ${ein(p.fm)}" class="${p.frei && p.vkb == null ? 'frei' : ''}">`, 'netto je ' + ein(p.fm), 'VK netto', 'r')}${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${Math.round(p.vk * 100) / 100}" data-vkb="${n}" aria-label="VK brutto je ${ein(p.fm)}" class="${p.vkb != null ? 'frei' : ''}">`, 'brutto je ' + ein(p.fm), 'VK brutto', 'r')}${zelle(`<b>${eur(p.sum)}</b>`, p.frei ? `<button class="liste" data-liste="${n}">Liste ${eur(p.fm.vk)}</button>` : 'Listenpreis', 'Summe brutto', 'r')}</tr>`; }).join('')}</tbody></table>
     <div class="fsum"><p class="lbl2">${r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht'} (unser EK, netto) · ${kurz(r.fr.kg)} kg${r.pos.some(p => fracht.geschaetzt(p.fm)) ? ' (Gewicht teils geschätzt)' : ''}</p><table><tbody>${r.fr.zeilen.map(z => `<tr><td>${esc(z.text)}</td><td class="r">${eur(z.betrag)}</td></tr>`).join('')}</tbody></table><div class="tot"><span>${r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht'} netto</span><span>${eur(r.fr.summe)}</span></div>
     <div class="fopt"><label><input type="checkbox" id="o-einzel" ${opt.einzel ? 'checked' : ''}> Einzelladung (Mindestmenge ${kurz(K.fracht.rieder.mindest_kg || 0)} kg, volle Ladestelle)</label><label><input type="checkbox" id="o-zeit" ${opt.zeit ? 'checked' : ''}> Zeitfenster Rieder (+${eur(K.fracht.rieder.zeitfenster)})</label><label><input type="checkbox" id="o-avis" ${opt.avis ? 'checked' : ''}> Avisierung Vetschau (+${eur(K.fracht.vetschau.avis)})</label>${K.fracht.rieder.pavullo ? `<label><input type="checkbox" id="o-pav" ${opt.pavullo ? 'checked' : ''}> Anfahrt Pavullo, Mirage (+${eur(K.fracht.rieder.pavullo)})</label>` : ''}<label>Treibstoff <input type="number" id="tz" step="0.5" value="${opt.treibstoff ?? K.fracht.rieder.treibstoff}"> €/t</label></div>
-    <div class="fopt"><label><input type="checkbox" id="o-fa" ${opt.frMit ? 'checked' : ''}> ${r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht'} ins Angebot als</label><label><input type="number" id="o-fb" step="1" value="${r.frVK}"> € brutto</label></div></div>
+    <div class="fopt"><label><input type="checkbox" id="o-fa" ${opt.frMit ? 'checked' : ''}> ${r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht'} ins Angebot als</label><label><input type="number" id="o-fb" step="1" value="${r.frNetto}"> € netto</label></div></div>
     ${lieferBlock(r)}
-    <div class="fsum"><div class="tot"><span>Angebotssumme brutto</span><span>${eur(r.ges)}</span></div><p class="m" style="margin:4px 0 0">${kurz(r.m2)} m²${r.zub ? ` + ${r.zub} Zubehör-Position${r.zub === 1 ? '' : 'en'}` : ''}, Ware ${eur(r.ware)}${opt.frMit ? ` + Fracht ${eur(r.frVK)}` : ''}${r.lf ? ` + Lieferung ${eur(r.lf.betrag)}` : ''}<span class="ek"> · Marge ca. ${r.ges ? Math.round((r.ges / MWST - r.ek) / (r.ges / MWST) * 100) : 0} %</span></p></div>
+    <div class="fsum"><div class="tot"><span>Angebotssumme brutto</span><span>${eur(r.ges)}</span></div><p class="m" style="margin:4px 0 0">${kurz(r.m2)} m²${r.zub ? ` + ${r.zub} Zubehör-Position${r.zub === 1 ? '' : 'en'}` : ''}, netto ${eur(r.a.netto)}${opt.frMit ? ` (darin Fracht ${eur(r.frNetto)})` : ''}${r.lf && !r.lf.ep ? ` (darin Lieferung ${eur(r.lf.betrag)})` : ''}${r.lf?.ep ? ` · Lieferung ${eur(r.lf.betrag)} als Eventualposition` : ''}<span class="ek"> · Marge ca. ${r.ges ? Math.round((r.ges / MWST - r.ek) / (r.ges / MWST) * 100) : 0} %</span></p></div>
     <div class="d-fuss"><button class="knopf an" data-step="1">Weiter zu den Kundendaten</button><button class="knopf" id="leeren">Warenkorb leeren</button></div>`
       : '<p class="leer" style="margin:24px auto">Der Warenkorb ist leer. Öffne eine Fliese, trag die m² ein und tippe auf „In den Warenkorb“.</p>';
   } else if (s === 1) {
     const f = (k, l, typ = 'text', w = '', extra = '') => `<label class="fk ${w}"><span>${l}</span><input data-k="${k}" type="${typ}" value="${esc(kunde[k])}" ${extra}></label>`;
-    inhalt = `<div class="formular"><label class="fk"><span>Anrede</span><select data-k="anrede">${['Herr', 'Frau', 'Familie', 'Firma'].map(a => `<option ${a === kunde.anrede ? 'selected' : ''}>${a}</option>`).join('')}</select></label>${f('vorname', 'Vorname')}${f('name', 'Nachname / Firma', 'text', '', 'list="kundenliste" autocomplete="off"')}${f('strasse', 'Straße, Hausnummer', 'text', 'breit')}${f('ort', 'PLZ und Ort', 'text', 'breit')}${f('telefon', 'Telefon', 'tel')}${f('mail', 'E-Mail', 'email')}${f('betreff', 'Bauvorhaben / Betreff', 'text', 'breit')}${f('berater', 'Berater')}</div><datalist id="kundenliste"></datalist>
+    inhalt = `<div class="formular"><label class="fk"><span>Anrede</span><select data-k="anrede">${['Herr', 'Frau', 'Familie', 'Firma'].map(a => `<option ${a === kunde.anrede ? 'selected' : ''}>${a}</option>`).join('')}</select></label>${f('vorname', 'Vorname')}${f('name', 'Nachname / Firma', 'text', '', 'list="kundenliste" autocomplete="off"')}${f('strasse', 'Straße, Hausnummer', 'text', 'breit')}${f('ort', 'PLZ und Ort', 'text', 'breit')}${f('telefon', 'Telefon', 'tel')}${f('mail', 'E-Mail', 'email')}${f('kundennr', 'Kundennr.')}${f('projektnr', 'Projektnummer')}${f('betreff', 'Referenz / Bauvorhaben', 'text', 'breit')}${f('titel', 'Überschrift', 'text', 'breit', 'placeholder="Angebot über Feinsteinzeug-Fliesen"')}${f('lieferzeit', 'Lieferzeit', 'text', 'breit', 'placeholder="z. B. ca. Mitte/Ende Januar 2027 (leer = kein Satz)"')}${f('berater', 'Berater (Unterschrift)')}${f('zeichen', 'Zeichen', 'text', '', 'placeholder="z. B. WA"')}${f('angnr', 'Angebotsnummer', 'text', '', `placeholder="${esc(angebotsNr || 'leer = automatisch')}"`)}</div><datalist id="kundenliste"></datalist>
     <div class="d-fuss"><button class="knopf" data-step="0">Zurück</button><button class="knopf an" data-step="2">Angebot ansehen</button></div>`;
   } else {
     inhalt = `<div class="papier">${vorschau(r)}</div><div class="d-fuss"><button class="knopf an" id="pdf">PDF erstellen</button><button class="knopf" data-step="1">Zurück</button></div><p class="netto" id="pdfmsg" style="margin:8px 0 0"></p>`;
@@ -278,15 +278,21 @@ function korbZeigen() {
 
 let angebotsNr = '';
 function vorschau(r) {
-  const heute = new Date(), d = x => x.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
   angebotsNr = angebotsNr || nummer();
-  const pos = angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, titel: r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht' }, r.lf);
-  return `${bilder?.kopf ? `<img class="bk" src="${bilder.kopf}" alt="Briefkopf">` : '<div class="brief-band" style="background:#3d3d3d;color:#fff;padding:14px 28px;text-align:right;letter-spacing:.35em;font-size:22px">WALZ</div>'}<div class="bi"><div class="badr"><div>${esc(kunde.anrede === 'Firma' ? 'Firma' : kunde.anrede)}<br>${esc([kunde.vorname, kunde.name].filter(Boolean).join(' '))}<br>${esc(kunde.strasse)}<br>${esc(kunde.ort)}</div><div class="binfo"><b>Angebot</b><span>Datum</span><span>${d(heute)}</span><span>Angebots-Nr.</span><span>${esc(angebotsNr)}</span><span>Ihr Berater</span><span>${esc(kunde.berater)}</span><span>Telefon</span><span>06348 95 95 00</span></div></div>
-  <h4>Angebot${kunde.betreff ? ': ' + esc(kunde.betreff) : ''}</h4><p>${esc(angebot.anrede(kunde))}</p><p>wir bedanken uns für Ihre Anfrage und unterbreiten Ihnen zu unseren Verkaufs-, Lieferungs- und Zahlungsbedingungen (auch unter www.marmor-walz.de/agb einsehbar) folgendes Angebot.</p>
-  <table class="btab"><thead><tr><th>Pos.</th><th>Menge</th><th>Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody>${pos.map((p, i) => `<tr><td>${i + 1}</td><td>${p.menge.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td><td>${esc(p.einheit)}</td><td><b>${esc(p.titel)}</b><br><small>${esc(p.text)}</small></td><td>${eur(p.preis)}</td><td>${eur(p.menge * p.preis)}</td></tr>`).join('')}</tbody></table>
-  <table class="bsum"><tr class="end"><td>Endsumme</td><td>${eur(r.ges)}</td></tr><tr class="kl"><td>darin enthalten 19 % MwSt.</td><td>${eur(r.ges - r.ges / MWST)}</td></tr></table>
-  <p><b>Bitte beachten Sie:</b></p><ul><li>${esc(lieferText(r.fr.kg))}</li><li>${esc(kartonText())}</li><li>Farb- und Strukturabweichungen zur Ausstellungsware sind herstellungsbedingt möglich.</li><li>Dieses Angebot ist gültig bis ${d(new Date(heute.getTime() + 28 * 864e5))} (vier Wochen).</li></ul>
-  <p>Wir würden uns freuen, Ihren Auftrag zu erhalten.</p><p>Freundliche Grüße<br>Marmor-Walz GmbH<br><br>${esc(kunde.berater)}</p></div>${bilder?.fuss ? `<img class="bk" src="${bilder.fuss}" alt="Fußzeile">` : ''}`;
+  const d = { nummer: kunde.angnr || angebotsNr, datum: new Date(), kunde }, a = r.a, adr = angebot.anschrift(kunde);
+  const zeile = z => z.art === 'kopf' ? `<tr class="bk-${z.stil}"><td colspan="5">${z.stil === 'u' ? `<u>${esc(z.text)}</u>` : `<b>${esc(z.text)}</b>`}</td></tr>`
+    : z.art === 'ep' ? '<tr class="bep"><td colspan="5">Eventualposition (nicht im Angebot enthalten)</td></tr>'
+    : `<tr><td>${z.nr}</td><td>${z.menge.toLocaleString('de-DE', { minimumFractionDigits: 2 })} ${esc(z.einheit)}</td><td>${z.text.map(esc).join('<br>')}</td><td>${eur(z.preis)}</td><td>${z.ep ? 'E.P.' : eur(z.summe)}</td></tr>`;
+  const kopf = bilder?.kopf ? `<img class="bk" src="${bilder.kopf}" alt="Briefkopf">` : '<div class="brief-band">W A L Z</div>';
+  const fuss = bilder?.fuss ? `<img class="bk" src="${bilder.fuss}" alt="Fußzeile">` : '';
+  return `<div class="blatt">${kopf}<div class="bi">${bilder?.kopf ? '' : '<div class="babs">Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim</div>'}
+  <div class="badr"><div>${adr.map(z => esc(z) || '&nbsp;').join('<br>')}<p class="bref">Referenz/BV&nbsp; : ${esc(kunde.betreff)}</p></div><div class="binfo"><b>Angebot</b>${angebot.infoblock(d, 1).map(([l, w]) => `<span>${esc(l)}</span><span>: ${esc(w)}</span>`).join('')}</div></div>
+  <h4>${esc(kunde.titel || 'Angebot über Feinsteinzeug-Fliesen')}</h4>${angebot.anschreiben(kunde).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}<p class="bunter">${esc(kunde.berater)}</p></div>${fuss}</div>
+  <div class="blatt">${kopf}<div class="bi">${bilder?.kopf ? '' : '<div class="babs">Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim</div>'}<div class="badr"><div>${adr.slice(0, 2).map(esc).join('<br>')}</div><div>Angebotsnummer&nbsp; : ${esc(d.nummer)}<br>Seite 2</div></div>
+  <table class="btab"><thead><tr><th>Pos.</th><th>Menge Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody><tr><td colspan="5" class="buet">Übertrag: ${eur(0)}</td></tr>${a.zeilen.map(zeile).join('')}</tbody></table>
+  <table class="bsum"><tr><td>Summe</td><td>${eur(a.netto)}</td></tr><tr><td>19,00 % MwSt.</td><td>${eur(a.mwst)}</td></tr><tr class="end"><td>Endsumme</td><td>${eur(a.ende)}</td></tr></table>
+  <p><b>Zahlungsbedingungen:</b></p><p>${angebot.ZAHLUNG.map(esc).join('<br>')}</p><p>${angebot.HINWEIS.map(esc).join('<br>')}</p>${a.abholung ? `<p>${esc(angebot.abholText(a.kg))}</p>` : ''}
+  <p><b>${esc(angebot.UNTERSCHRIFT)}</b></p><p><b>Auftrag erteilt:</b></p><div class="bunterschrift"><span>Ort, Datum</span><span>Unterschrift Auftraggeber</span></div></div>${fuss}</div>`;
 }
 function nummer() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
@@ -301,7 +307,7 @@ async function kundenVorschlaege() {
 async function kundeMerken() {
   if (!kunde.name) return;
   const liste = ((await db.hole('kunden')) || []).filter(k => !(k.name === kunde.name && k.strasse === kunde.strasse));
-  liste.unshift({ ...kunde, betreff: '' });
+  liste.unshift({ ...kunde, betreff: '', projektnr: '', lieferzeit: '', angnr: '', titel: '' });
   await db.setze('kunden', liste.slice(0, 300));
 }
 
@@ -310,9 +316,9 @@ async function pdfErstellen() {
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
   if (!kunde.name) { msg.textContent = 'Bitte zuerst den Namen des Kunden eintragen.'; opt.schritt = 1; korbZeigen(); return; }
   const r = rechnen();
-  const blob = angebot.erstelle({ nummer: angebotsNr, datum: new Date(), kunde, berater: kunde.berater, betreff: kunde.betreff, lieferart: lieferText(r.fr.kg), karton: kartonText(),
-    positionen: angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, titel: r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht' }, r.lf) }, bilder);
-  const name = `Angebot ${angebotsNr} ${[kunde.name, kunde.betreff].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  const nr = kunde.angnr || angebotsNr;
+  const blob = angebot.erstelle({ nummer: nr, datum: new Date(), kunde, berater: kunde.berater, a: r.a }, bilder);
+  const name = `Angebot ${nr} ${[kunde.name, kunde.betreff].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
   await kundeMerken();
   const datei = new File([blob], name, { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
@@ -511,16 +517,17 @@ $('fdlg').addEventListener('click', e => {
   if (w) { korb.splice(+w.dataset.weg, 1); angebotsNr = ''; korbSpeichern(); korbZeigen(); return; }
   const st = e.target.closest('[data-step]');
   if (st && !st.disabled) { opt.schritt = +st.dataset.step; korbZeigen(); $('fdlg').querySelector('.d-body').scrollTop = 0; return; }
-  if (e.target.closest('#leeren')) { korb = []; opt.frBetrag = null; angebotsNr = ''; korbSpeichern(); korbZeigen(); }
+  if (e.target.closest('#leeren')) { korb = []; opt.frNetto = null; angebotsNr = ''; korbSpeichern(); korbZeigen(); }
   if (e.target.closest('#pdf')) pdfErstellen();
 });
 $('fdlg').addEventListener('change', async e => {
   const g = e.target;
   if (g.id === 'o-einzel') opt.einzel = g.checked; else if (g.id === 'o-pav') opt.pavullo = g.checked; else if (g.id === 'o-zeit') opt.zeit = g.checked; else if (g.id === 'o-avis') opt.avis = g.checked; else if (g.id === 'o-fa') opt.frMit = g.checked;
-  else if (g.id === 'o-fb') opt.frBetrag = parseFloat(g.value) || 0; else if (g.id === 'tz') opt.treibstoff = parseFloat(g.value) || 0;
-  else if (g.dataset.n != null) { const k = korb[+g.dataset.n], fm = T.find(x => x.id === k.id)?.fm[k.i]; k.m2 = fm ? aufKarton(fm, Math.max(0, parseFloat(g.value) || 0)) : Math.max(0, parseFloat(g.value) || 0); opt.frBetrag = null; }
+  else if (g.id === 'o-fb') opt.frNetto = parseFloat(g.value) || 0; else if (g.id === 'tz') opt.treibstoff = parseFloat(g.value) || 0;
+  else if (g.dataset.n != null) { const k = korb[+g.dataset.n], fm = T.find(x => x.id === k.id)?.fm[k.i]; k.m2 = fm ? aufKarton(fm, Math.max(0, parseFloat(g.value) || 0)) : Math.max(0, parseFloat(g.value) || 0); opt.frNetto = null; }
   else if (g.dataset.vkn != null) { const v = parseFloat(g.value), k = korb[+g.dataset.vkn]; delete k.vkb; k.vkn = v > 0 ? Math.round(v * 100) / 100 : undefined; angebotsNr = ''; }
   else if (g.dataset.vkb != null) { const v = parseFloat(g.value), k = korb[+g.dataset.vkb]; delete k.vkn; k.vkb = v > 0 ? Math.round(v * 100) / 100 : undefined; angebotsNr = ''; }
+  else if (g.dataset.raum != null) { korb[+g.dataset.raum].raum = g.value.trim(); angebotsNr = ''; }
   else if (g.name === 'lief') { opt.lief = g.value; angebotsNr = ''; }
   else if (g.name === 'lfart') { opt.lfManuell = g.value === 'hand'; angebotsNr = ''; }
   else if (g.id === 'lf-betrag') { opt.lfBetrag = Math.max(0, parseFloat(g.value) || 0); angebotsNr = ''; }

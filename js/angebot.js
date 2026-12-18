@@ -1,17 +1,17 @@
-// Angebots-PDF auf dem Firmenpapier von Marmor-Walz (jsPDF), Aufbau wie in der Kaminofen-App:
-// Kopfbild, Anschrift links, Infoblock rechts, Betreff, Anschreiben, Positionen (Pos., Menge, Einh.,
-// Beschreibung, Preis, Summe) mit Übertrag, Endsumme brutto mit enthaltener MwSt., Hinweise, Grüße, Fußbild.
-// Preise brutto. Ohne Briefpapier-Bilder entsteht ein schlichter Textkopf.
+// Angebot von Marmor-Walz, Aufbau wie die Angebote aus der Warenwirtschaft (Vorlage 26-3692-AN):
+// Seite 1 Anschreiben (Anschrift, Infoblock, Überschrift, Text, Grüße), ab Seite 2 die Positionen mit Übertrag,
+// Preise netto, am Ende Summe, 19 % MwSt., Endsumme, Zahlungsbedingungen und Unterschriftsfeld.
+// aufbau() liefert die Zeilen für die Vorschau in der App und für das PDF (jsPDF), damit beide gleich sind.
 import { eur } from './fracht.js';
 
 const B = 595.28, H = 841.89;
-const LINKS = 52, RECHTS = B - 42, INFO_X = 361;
-const KOPF_H = 185, FUSS_H = 87;
-const OBEN_FOLGE = H - 205, UNTEN = 112; // in PDF-Koordinaten von oben gerechnet: y-Werte unten umgerechnet
-const MWST = 0.19;
+const LINKS = 58, RECHTS = B - 42, INFO_X = 364, INFO_W = 84;  // Maße aus der Vorlage 26-3692-AN
+const KOPF_H = 185, FUSS_H = 87, UNTEN = 125;
+export const MWST_SATZ = 0.19;
 
-const menge = v => (Number(v) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const zahl = v => (Number(v) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const datum = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const rund = v => Math.round(v * 100) / 100;
 
 export function anrede(k) {
   const n = (k.name || '').trim();
@@ -20,128 +20,164 @@ export function anrede(k) {
   if (k.anrede === 'Familie' && n) return `Sehr geehrte Familie ${n},`;
   return 'Sehr geehrte Damen und Herren,';
 }
+// Anschrift: Anrede, Name, Straße, Leerzeile, D-PLZ Ort
+export function anschrift(k) {
+  const ort = (k.ort || '').trim();
+  return [k.anrede || '', [k.vorname, k.name].filter(Boolean).join(' '), k.strasse || '', '', /^\d{5}\b/.test(ort) ? 'D-' + ort : ort]
+    .filter((z, i, a) => z || (i === 3 && a[2] && a[4]));
+}
+export const ortOhnePlz = s => String(s || '').replace(/^\s*(D-)?\d{5}\s*/, '').trim();
 
-// daten: { nummer, datum: Date, kunde, berater, betreff, lieferart, positionen: [{menge, einheit, titel, text, preis}], hinweise: [] }
-// bilder: { kopf: dataURL, fuss: dataURL } oder null
+// Beschreibung einer Fliese wie in der Warenwirtschaft
+function beschreibung(p) {
+  const fm = p.fm, f = String(fm.f).replace(/×/g, 'x'), st = fm.st ? String(fm.st).replace('.', ',') + ' mm stark' : '';
+  // Name ohne Oberfläche und Kante, die stehen in eigener Zeile (wie in der Warenwirtschaft)
+  const rett = /\b(rettificat[oa]|rett\.?|rektifiziert)\b/i.test(p.t.n);
+  const name = p.t.n.split(/\s+/).filter(w => !/^(rettificat[oa]|rett\.?|rektifiziert)$/i.test(w) && w.toLowerCase() !== String(fm.ob || '').toLowerCase()).join(' ') || p.t.n;
+  const z = [fm.e ? (fm.typ || 'Zubehör') : fm.st >= 18 ? 'Feinsteinzeug-Terrassenplatten' : 'Feinsteinzeug-Fliesen',
+    `Serie/Art: ${p.t.h} ${p.t.s} ${name}`, `Format: ${f} cm${st ? ', ' + st : ''}`];
+  const ob = [fm.ob ? 'Oberfläche: ' + fm.ob : '', rett ? 'Kanten: rektifiziert' : '', fm.r ? 'Rutschhemmung: ' + fm.r : ''].filter(Boolean).join(', ');
+  if (ob) z.push(ob);
+  if (fm.m2krt) {
+    if (fm.e) z.push(`(1 Pack = ${zahl(fm.m2krt).replace(/,00$/, '')} ${fm.e})`);
+    else {
+      const [a, b] = f.split('x').map(x => parseFloat(x.replace(',', '.')));
+      const stk = a && b ? Math.round(fm.m2krt / (a * b / 10000)) : 0;
+      z.push(fm.platte ? `(1 Platte = ${zahl(fm.m2krt)} m²)` : `(1 Pack = ${zahl(fm.m2krt)} m²${stk > 0 ? ` = ${stk} Stück` : ''})`);
+    }
+  }
+  return z;
+}
+
+// r: Ergebnis von rechnen() in main.js; opt: Fracht/Lieferung; kunde: Kundendaten
+// Liefert { zeilen: [{ art: 'kopf', text, stil: 'u'|'b' } | { art: 'ep' } | { art: 'pos', nr, menge, einheit, text: [..], preis, summe, ep }], netto, mwst, ende, abholung, kg }
+export function aufbau(r, o, kunde) {
+  const zeilen = [], abholung = o.lief === 'abholung', ort = ortOhnePlz(kunde.ort);
+  let nr = 0, netto = 0, raum = null;
+  const pos = (menge, einheit, text, preis, ep = false) => {
+    const summe = rund(menge * preis);
+    if (!ep) netto += summe;
+    zeilen.push({ art: 'pos', nr: ++nr, menge, einheit, text, preis, summe, ep });
+  };
+  zeilen.push({ art: 'kopf', text: abholung ? 'Abholung in Bornheim von:' : `Lieferung${ort ? ' nach ' + ort : ''} bis Bordsteinkante:`, stil: 'u' });
+  for (const p of r.pos) {
+    const rm = (p.raum || '').trim();
+    if (rm && rm !== raum) zeilen.push({ art: 'kopf', text: rm, stil: 'b' });
+    raum = rm || raum;
+    pos(p.m2, p.fm.e || 'm²', beschreibung(p), rund(p.vkn));
+  }
+  const fracht = o.frMit && r.frNetto > 0, lief = !abholung && r.lfNetto > 0, ep = abholung && r.lfNetto > 0;
+  if (fracht || lief) zeilen.push({ art: 'kopf', text: 'Frachtkosten', stil: 'b' });
+  if (fracht) pos(1, 'psch', ['Bezugs- und Verpackungskosten', 'lt. Hersteller bis Bornheim/Pfalz'], r.frNetto);
+  if (lief) pos(1, 'psch', [`Lieferung${ort ? ' nach ' + ort : ''}`, 'bis Bordsteinkante'], r.lfNetto);
+  if (ep) { zeilen.push({ art: 'ep' }); pos(1, 'psch', [`Lieferung${ort ? ' nach ' + ort : ''}`, 'bis Bordsteinkante'], r.lfNetto, true); }
+  netto = rund(netto);
+  const mwst = rund(netto * MWST_SATZ);
+  return { zeilen, netto, mwst, ende: rund(netto + mwst), abholung, kg: r.fr?.kg || 0 };
+}
+
+export const ZAHLUNG = ['50% Anzahlung innerhalb 8 Tagen nach Auftragsvergabe;', 'Restbetrag bei Lieferung bzw. Abholung in bar oder per EC-Karte.'];
+export const HINWEIS = ['Dieses Angebot wurde anhand der Maß- bzw. Mengenangaben des Kunden erstellt.', 'Die Rücknahme von Bestellwaren ist ausgeschlossen.'];
+export const UNTERSCHRIFT = 'Sollte unser Angebot Ihren Vorstellungen entsprechen, können Sie es hier unterschreiben und uns per Post, Fax oder E-Mail zusenden. Im Anschluss erhalten Sie zeitnah eine Auftragsbestätigung.';
+export const abholText = kg => `Gesamtgewicht der Ware ca. ${(Math.ceil((kg || 0) / 10) * 10).toLocaleString('de-DE')} kg. Bitte kommen Sie zur Abholung mit einem dafür geeigneten Fahrzeug bzw. Anhänger.`;
+export function anschreiben(k) {
+  return [anrede(k), '',
+    'wir bedanken uns für Ihre Anfrage und unterbreiten Ihnen zu den umseitig aufgeführten Verkaufs-, Lieferungs- und Zahlungsbedingungen (auch unter www.marmor-walz.de/agb einsehbar) unser Angebot.', '',
+    ...(k.lieferzeit ? [`Die Lieferzeit erfolgt ${k.lieferzeit.trim().replace(/\.$/, '')}.`, ''] : []),
+    'Bei Rückfragen stehen wir Ihnen gerne zur Verfügung.', '', 'Wir würden uns freuen, Ihren Auftrag zu erhalten.', '', 'Freundliche Grüße', '', 'Marmor-Walz GmbH'];
+}
+export function infoblock(d, seite) {
+  const k = d.kunde;
+  return [['Datum', datum(d.datum)], ['Zeichen', k.zeichen || ''], ['Seite', String(seite)], ['Projektnummer', k.projektnr || ''], ['Kundennr.', k.kundennr || ''],
+    ['Angebotsnummer', d.nummer], ['Telefon-Nr.', k.telefon || '']].filter(([a, b]) => b || ['Datum', 'Seite', 'Angebotsnummer'].includes(a));
+}
+
+// daten: { nummer, datum: Date, kunde, berater, a: aufbau(...) }; bilder: { kopf, fuss } als dataURL oder null
 export function erstelle(daten, bilder) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true });
+  const k = daten.kunde, a = daten.a;
   let seite = 1, y = 0;
   const text = (t, x, yy, { fett = false, size = 10, farbe = 0, rechts = false } = {}) => {
     doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(farbe);
     doc.text(String(t), x, yy, rechts ? { align: 'right' } : undefined);
   };
-  const breite = (t, size = 10, fett = false) => { doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); return doc.getTextWidth(t); };
-  const umbrechen = (t, w, size = 10, fett = false) => {
-    doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size);
-    return String(t).split('\n').flatMap(a => a ? doc.splitTextToSize(a, w) : ['']);
-  };
+  const umbrechen = (t, w, size = 10, fett = false) => { doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); return doc.splitTextToSize(String(t), w); };
+  const linie = (x1, yy, x2, w = 0.6) => { doc.setDrawColor(0); doc.setLineWidth(w); doc.line(x1, yy, x2, yy); };
   const rahmen = () => {
     if (bilder?.kopf) doc.addImage(bilder.kopf, 'JPEG', 0, 0, B, KOPF_H, 'kopf', 'FAST');
-    else { doc.setFillColor(61, 61, 61); doc.rect(0, 0, B, 70, 'F'); text('W A L Z', RECHTS, 45, { size: 22, farbe: 255, rechts: true }); text('FLIESEN · NATURSTEINE · KAMINÖFEN · SCHWIMMBÄDER · WHIRLPOOLS', LINKS, 45, { size: 8, farbe: 255 }); }
+    else { doc.setFillColor(61, 61, 61); doc.rect(0, 0, B, 70, 'F'); text('W A L Z', RECHTS, 45, { size: 22, farbe: 255, rechts: true }); }
     if (bilder?.fuss) doc.addImage(bilder.fuss, 'JPEG', 0, H - FUSS_H, B, FUSS_H, 'fuss', 'FAST');
     else text('Marmor-Walz GmbH · Hornbachstraße 3 · 76879 Bornheim · Tel. 06348 95 95 00 · info@marmor-walz.de', LINKS, H - 40, { size: 8, farbe: 100 });
+    if (!bilder?.kopf) text('Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim', LINKS + 13, 147, { size: 6.5, farbe: 85 });  // im Briefkopf-Bild schon enthalten
   };
-  const neueSeite = () => { doc.addPage(); seite++; rahmen(); y = H - OBEN_FOLGE; text(`Seite ${seite}`, RECHTS, y - 18, { size: 9, farbe: 85, rechts: true }); };
-  let tabelle = false;
-  const platz = h => { if (y + h > H - UNTEN) { if (tabelle) { uebertragUnten(); neueSeite(); kopfzeile(); uebertragOben(); } else neueSeite(); } };
+  const adresse = anschrift(k);
 
+  // ---------- Seite 1: Anschreiben ----------
   rahmen();
-  // ---------- Anschrift und Infoblock ----------
-  const k = daten.kunde;
-  y = KOPF_H + 32;
-  if (!bilder?.kopf) text('Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim', LINKS, y - 18, { size: 7.5, farbe: 85 });
-  const adr = [k.anrede === 'Firma' ? 'Firma' : (k.anrede || ''), [k.vorname, k.name].filter(Boolean).join(' '), k.strasse, k.ort].filter(Boolean);
-  adr.forEach((z, i) => text(z, LINKS, y + 14 + i * 13));
-  text('Angebot', INFO_X, y + 2, { size: 16 });
-  const info = [['Datum', datum(daten.datum)], ['Angebots-Nr.', daten.nummer], ['Ihr Berater', daten.berater || ''], ['Telefon', '06348 95 95 00']];
-  if (k.telefon) info.push(['Ihre Telefonnr.', k.telefon]);
-  info.forEach(([a, b], i) => { text(a, INFO_X, y + 20 + i * 12, { size: 9 }); text(b, INFO_X + 78, y + 20 + i * 12, { size: 9 }); });
-  y += 20 + Math.max(adr.length * 13, info.length * 12) + 26;
-
-  // ---------- Betreff und Anschreiben ----------
-  text('Angebot' + (daten.betreff ? ': ' + daten.betreff : ''), LINKS, y, { fett: true, size: 11 });
-  y += 20;
-  const absaetze = [anrede(k), '',
-    'wir bedanken uns für Ihre Anfrage und unterbreiten Ihnen zu unseren Verkaufs-, Lieferungs- und Zahlungsbedingungen '
-    + '(auch unter www.marmor-walz.de/agb einsehbar) folgendes Angebot.', ''];
-  for (const a of absaetze) for (const z of umbrechen(a, RECHTS - LINKS)) { text(z, LINKS, y); y += z ? 13 : 7; }
-
-  // ---------- Positionen ----------
-  const sp = { pos: LINKS, menge: LINKS + 58, einh: LINKS + 64, text: LINKS + 100, preis: RECHTS - 78, summe: RECHTS };
-  let lauf = 0;
-  function kopfzeile() {
-    doc.setDrawColor(0); doc.setLineWidth(0.6);
-    doc.line(LINKS, y, RECHTS, y);
-    y += 12;
-    text('Pos.', sp.pos, y, { size: 9 }); text('Menge', sp.menge, y, { size: 9, rechts: true }); text('Einh.', sp.einh, y, { size: 9 });
-    text('Beschreibung', sp.text, y, { size: 9 }); text('Preis', sp.preis, y, { size: 9, rechts: true }); text('Summe', sp.summe, y, { size: 9, rechts: true });
-    y += 5; doc.line(LINKS, y, RECHTS, y); y += 14;
+  adresse.forEach((z, i) => text(z, LINKS + 13, 161 + i * 11));
+  text('Angebot', INFO_X, 168, { fett: true, size: 14 });
+  infoblock(daten, 1).forEach(([l, w], i) => { text(l, INFO_X, 198 + i * 13); text(': ' + w, INFO_X + INFO_W, 198 + i * 13); });
+  text('Referenz/BV  :' + (k.betreff ? '  ' + k.betreff : ''), LINKS, 264);
+  text(k.titel || 'Angebot über Feinsteinzeug-Fliesen', LINKS, 345, { fett: true, size: 11 });
+  y = 380;
+  for (const absatz of anschreiben(k)) {
+    if (!absatz) { y += 11; continue; }
+    for (const z of umbrechen(absatz, RECHTS - LINKS)) { text(z, LINKS, y); y += 11; }
   }
-  function uebertragUnten() { doc.setLineWidth(0.4); doc.line(sp.preis - 40, y - 4, RECHTS, y - 4); text('Übertrag', sp.preis, y + 8, { size: 9, rechts: true }); text(eur(lauf), RECHTS, y + 8, { size: 9, rechts: true }); }
-  function uebertragOben() { text('Übertrag', sp.preis, y, { size: 9, rechts: true }); text(eur(lauf), RECHTS, y, { size: 9, rechts: true }); y += 16; }
-  platz(60);
-  kopfzeile();
-  tabelle = true;
-  daten.positionen.forEach((p, i) => {
-    const titel = umbrechen(p.titel, sp.preis - 60 - sp.text, 10, true);
-    const zus = p.text ? umbrechen(p.text, sp.preis - 60 - sp.text, 8.5) : [];
-    platz(titel.length * 12 + zus.length * 10.5 + 10);
-    const summe = Math.round(p.menge * p.preis * 100) / 100;
-    lauf += summe;
-    text(String(i + 1), sp.pos, y); text(menge(p.menge), sp.menge, y, { rechts: true }); text(p.einheit, sp.einh, y);
-    text(eur(p.preis), sp.preis, y, { rechts: true }); text(eur(summe), sp.summe, y, { rechts: true });
-    titel.forEach((z, j) => text(z, sp.text, y + j * 12, { fett: true }));
-    y += titel.length * 12;
-    zus.forEach(z => { text(z, sp.text, y, { size: 8.5, farbe: 85 }); y += 10.5; });
-    y += 8;
-  });
+  y += 44; text(daten.berater || '', LINKS, y);
+
+  // ---------- ab Seite 2: Positionen ----------
+  const sp = { pos: LINKS, menge: 153, text: 176, preis: 485, summe: RECHTS + 2 };
+  let lauf = 0;
+  const kopfFolge = () => {
+    doc.addPage(); seite++; rahmen();
+    adresse.slice(0, 2).forEach((z, i) => text(z, LINKS + 13, 161 + i * 11));
+    text('Angebotsnummer  : ' + daten.nummer, INFO_X, 161); text('Seite ' + seite, INFO_X, 174);
+    linie(LINKS, 217, RECHTS);
+    text('Pos.', sp.pos, 229); text('Menge', 136, 229, { rechts: true }); text('Einh.', 139, 229); text('Beschreibung', sp.text, 229);
+    text('Preis', sp.preis - 2, 229, { rechts: true }); text('Summe', RECHTS, 229, { rechts: true });
+    linie(LINKS, 238, RECHTS);
+    text('Übertrag:  ' + eur(lauf), sp.summe, 253, { rechts: true });
+    y = 280;
+  };
+  const platz = h => { if (y + h > H - UNTEN) kopfFolge(); };
+  kopfFolge();
+  for (const z of a.zeilen) {
+    if (z.art === 'kopf') {
+      platz(z.stil === 'b' ? 100 : 120); text(z.text, LINKS, y, { fett: z.stil === 'b' });
+      if (z.stil === 'u') { doc.setFont('helvetica', 'normal'); doc.setFontSize(10); linie(LINKS, y + 1.5, LINKS + doc.getTextWidth(z.text), 0.5); }
+      y += 24; continue;
+    }
+    if (z.art === 'ep') { platz(70); text('Eventualposition (nicht im Angebot enthalten)', LINKS, y); y += 11; continue; }
+    const zeilen = z.text.flatMap(t => umbrechen(t, 400 - sp.text));
+    platz(zeilen.length * 11 + 14);
+    text(String(z.nr), sp.pos, y); text(zahl(z.menge) + ' ' + z.einheit, sp.menge + 10, y, { rechts: true });
+    zeilen.forEach((t, j) => text(t, sp.text, y + j * 11));
+    const yp = y + (zeilen.length - 1) * 11 + 6;
+    text(eur(z.preis), sp.preis, yp, { rechts: true }); text(z.ep ? 'E.P.' : eur(z.summe), sp.summe, yp, { rechts: true });
+    if (!z.ep) lauf += z.summe;
+    y = yp + 24;
+  }
 
   // ---------- Summe ----------
-  platz(60);
-  tabelle = false;
-  const sx = sp.preis - 120;
-  doc.setLineWidth(0.6); doc.line(sx, y, RECHTS, y); y += 15;
-  text('Endsumme', sx, y, { fett: true, size: 11 }); text(eur(lauf), RECHTS, y, { fett: true, size: 11, rechts: true });
-  y += 6; doc.line(sx, y, RECHTS, y); doc.line(sx, y + 2, RECHTS, y + 2);
-  y += 14;
-  text(`darin enthalten 19 % MwSt.: ${eur(lauf - lauf / (1 + MWST))}`, RECHTS, y, { size: 9, farbe: 85, rechts: true });
-  y += 28;
+  platz(70);
+  const sx = INFO_X - 9, wx = RECHTS - 74;
+  linie(wx, y - 8, RECHTS + 2);
+  text('Summe', sx, y + 4); text(eur(a.netto), RECHTS + 2, y + 4, { rechts: true });
+  text(zahl(MWST_SATZ * 100) + ' % MwSt.', sx, y + 16); text(eur(a.mwst), RECHTS + 2, y + 16, { rechts: true });
+  linie(wx, y + 26, RECHTS + 2);
+  text('Endsumme', sx, y + 44); text(eur(a.ende), RECHTS + 2, y + 44, { rechts: true });
+  linie(wx, y + 50, RECHTS + 2); linie(wx, y + 52.5, RECHTS + 2);
+  y += 100;
 
-  // ---------- Hinweise und Grüße ----------
-  const gueltig = new Date(daten.datum.getTime() + 28 * 864e5);
-  const hinweise = [
-    ...(daten.lieferart ? [daten.lieferart] : []),
-    daten.karton || 'Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. Lieferung nur in vollen Kartons.',
-    'Farb- und Strukturabweichungen zur Ausstellungsware sind herstellungsbedingt möglich.',
-    `Dieses Angebot ist gültig bis ${datum(gueltig)} (vier Wochen).`,
-    ...(daten.hinweise || []),
-  ];
-  const zeilen = hinweise.flatMap(h => umbrechen(h, RECHTS - LINKS - 14).map((z, i) => (i ? '   ' : '•  ') + z));
-  platz(20 + zeilen.length * 12);
-  text('Bitte beachten Sie:', LINKS, y); doc.setLineWidth(0.4); doc.line(LINKS, y + 2, LINKS + breite('Bitte beachten Sie:'), y + 2);
-  y += 15;
-  zeilen.forEach(z => { text(z, LINKS, y); y += 12; });
-  y += 14;
-  const gruss = ['Wir würden uns freuen, Ihren Auftrag zu erhalten.', '', 'Freundliche Grüße', '', 'Marmor-Walz GmbH', '', '', daten.berater || ''];
-  platz(gruss.length * 13);
-  gruss.forEach(z => { text(z, LINKS, y); y += z ? 13 : 7; });
-
-  if (seite > 1) {
-    for (let s = 1; s <= seite; s++) { doc.setPage(s); text(`Seite ${s} von ${seite}`, RECHTS, H - FUSS_H - 10, { size: 8, farbe: 120, rechts: true }); }
-  }
+  // ---------- Bedingungen und Unterschrift ----------
+  const block = [['Zahlungsbedingungen:', true], ['', false], ...ZAHLUNG.map(t => [t, false]), ['', false], ...HINWEIS.map(t => [t, false]),
+    ...(a.abholung ? [['', false], [abholText(a.kg), false]] : []), ['', false], [UNTERSCHRIFT, true], ['', false], ['Auftrag erteilt:', true]];
+  const bz = block.flatMap(([t, f]) => t ? umbrechen(t, RECHTS - LINKS, 10, f).map(x => [x, f]) : [['', false]]);
+  if (y + bz.length * 11 + 40 > H - FUSS_H - 20) kopfFolge();
+  for (const [t, f] of bz) { if (t) text(t, LINKS, y, { fett: f }); y += t ? 11 : 9; }
+  y += 22; linie(LINKS, y, 476, 0.5); y += 11;
+  text('Ort, Datum', LINKS, y); text('Unterschrift Auftraggeber', 248, y);
   return doc.output('blob');
-}
-
-// Positionen aus dem Warenkorb bauen (Preise brutto)
-export function positionen(korb, fracht, lieferung) {
-  const pos = korb.map(p => ({
-    menge: p.m2, einheit: p.fm.e || 'm²', preis: p.vk ?? p.fm.vk,
-    titel: `${p.t.h} ${p.t.s} ${p.t.n}${p.fm.typ ? ' ' + p.fm.typ : ''}`,
-    text: [`${p.fm.f} cm${p.fm.st ? `, ${String(p.fm.st).replace('.', ',')} mm` : ''}${p.fm.st >= 18 && !p.fm.e ? ' (2 cm)' : ''}`, p.fm.ob, p.fm.r,
-      p.t.nr?.length ? 'Ausstellung Nr. ' + p.t.nr.map(n => n.nr).join(', ') : '', p.fm.code ? 'Art.-Nr. ' + p.fm.code : ''].filter(Boolean).join(', '),
-  }));
-  if (fracht?.mit && fracht.betrag > 0) pos.push({ menge: 1, einheit: 'psch', preis: fracht.betrag, titel: fracht.titel || 'Fracht', text: fracht.text || '' });
-  if (lieferung && lieferung.betrag > 0) pos.push({ menge: 1, einheit: 'psch', preis: lieferung.betrag, titel: 'Lieferung bis Bordsteinkante', text: lieferung.ort ? 'nach ' + lieferung.ort : '' });
-  return pos;
 }

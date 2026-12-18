@@ -360,3 +360,34 @@ td{border-bottom:1px solid var(--border-2)}
 /* iPhone/iPad zoomt beim Antippen in Felder mit Schrift unter 16 px hinein: auf Touch-Geräten immer 16 px */
 @media (hover:none) and (pointer:coarse){input,select,textarea{font-size:16px!important}}
 .lief .fopt label{white-space:nowrap}.fopt input.lf-ort{width:170px}
+/* App bleibt starr: kein Doppeltipp-Zoom, kein Gummiband-Scrollen der ganzen Seite, keine Schriftvergrößerung beim Drehen */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation;overscroll-behavior:none}
+body{overscroll-behavior:none;overflow-x:hidden}
+*{touch-action:manipulation}
+/* Angebotsvorschau wie die Angebote aus der Warenwirtschaft */
+.papier{background:transparent}
+.papier .blatt{background:var(--papier);color:var(--papier-text);border-radius:6px;overflow:hidden;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.papier .brief-band{background:#3d3d3d;color:#fff;padding:14px 28px;text-align:right;letter-spacing:.35em;font-size:22px}
+.papier .bi{padding:10px 8% 18px}
+.papier .babs{font-size:9px;color:var(--papier-mute);margin:0 0 4px}
+.papier .badr{display:flex;justify-content:space-between;gap:20px;margin:0 0 26px}
+.papier .bref{margin:18px 0 0}
+.papier .binfo{display:grid;grid-template-columns:auto auto;column-gap:6px;font-size:12px;align-content:start}
+.papier .binfo b{grid-column:1/-1;font-size:17px;margin-bottom:10px}
+.papier h4{font-size:13.5px;margin:6px 0 16px}
+.papier .bunter{margin-top:26px}
+.papier .btab th{text-align:left}
+.papier .btab td:nth-child(n+4),.papier .btab th:nth-child(n+4),.papier .btab td:nth-child(2),.papier .btab th:nth-child(2){text-align:right;white-space:nowrap}
+.papier .btab td{padding:7px 5px}
+.papier .btab td:nth-child(n+4){vertical-align:bottom}
+.papier .btab .buet{text-align:right;padding-bottom:12px}
+.papier .btab .bk-u td,.papier .btab .bk-b td{padding-top:12px;text-align:left}
+.papier .btab .bep td{padding:12px 5px 0;text-align:left}
+.papier .bsum{margin:14px 0 26px auto;min-width:52%}
+.papier .bsum td{padding:3px 5px}
+.papier .bsum .end td{font-weight:400;font-size:12.5px;border-top:1px solid var(--papier-linie);border-bottom:3px double var(--papier-linie);padding:8px 5px}
+.papier .bunterschrift{display:flex;gap:30%;border-top:1px solid var(--papier-linie);margin:36px 0 6px;padding-top:3px;width:85%}
+.fpos input.raum{display:block;width:100%;max-width:240px;height:32px;margin-top:6px;padding:0 8px;text-align:left;font-size:13px}
+@media(max-width:600px){.papier .badr{flex-direction:column}.papier .bi{padding:8px 5% 14px}.papier .btab{font-size:11px}}
+.papier .bsum{font-size:12px}
+.lief .fopt label{flex-wrap:wrap;white-space:normal}.lief .fopt input[type=number]{flex:0 0 100px;width:100px}
