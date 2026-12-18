@@ -9,7 +9,7 @@ import * as db from './db.js';
 
 const STANDARD_CLIENT_ID = 'f915e2f6-a203-41f0-b6a5-1d0e52992763'; // eigene App-Registrierung "Fliesen-Katalog"
 const STANDARD_MANDANT = '586aecc4-f8fb-4744-83e2-8b223bcc75bf';
-const STANDARD_ORDNER_LINK = ''; // Freigabe-Link des Ordners "MW Fliesen-Katalog/App" (für alle Mitarbeiter)
+const STANDARD_ORDNER_LINK = 'https://marmorwalzgmbh-my.sharepoint.com/:f:/r/personal/aw_marmor-walz_de/_layouts/15/onedrive.aspx?id=%2Fpersonal%2Faw%5Fmarmor%2Dwalz%5Fde%2FDocuments%2FMW%20Fliesen%2DKatalog%2FApp&share=cgoolyBHDeh7QoXyGK7OCKkmEgUDBGeMy5bTZoo%2D05KjDuumgQ'; // Freigabe-Link des Ordners "MW Fliesen-Katalog/App" (für alle Mitarbeiter)
 const EIGENER_ORDNER = 'MW Fliesen-Katalog/App';
 const ANGEBOTE = 'MW Fliesen-Angebote';
 // .default = alle vom Admin freigegebenen Rechte (Files.ReadWrite, später ggf. Files.Read.All für den geteilten Katalog)
@@ -19,7 +19,7 @@ const GRAPH = 'https://graph.microsoft.com/v1.0';
 export const konfig = () => ({
   clientId: (localStorage.getItem('fk.clientId') || STANDARD_CLIENT_ID).trim(),
   mandant: (localStorage.getItem('fk.mandant') || STANDARD_MANDANT).trim(),
-  ordnerLink: (localStorage.getItem('fk.ordnerLink') ?? STANDARD_ORDNER_LINK).trim(),
+  ordnerLink: (localStorage.getItem('fk.ordnerLink') || STANDARD_ORDNER_LINK).trim(),
 });
 export const eingerichtet = () => !!konfig().clientId;
 export function setzeKonfig({ clientId, mandant, ordnerLink }) {
@@ -109,16 +109,24 @@ async function graph(pfad, { methode = 'GET', body, kopf = {}, roh = false, ok40
   }
 }
 
-// Ordner "App" finden: über den Freigabe-Link (alle Mitarbeiter) oder im eigenen OneDrive (Alessandro)
+// Ordner "App" finden: zuerst im eigenen OneDrive (Alessandro), sonst über den Freigabe-Link (alle Mitarbeiter)
+let ordnerPfad;
 async function appOrdner() {
+  if (ordnerPfad) return ordnerPfad;
+  const eigen = await graph(`/me/drive/root:/${EIGENER_ORDNER.split('/').map(encodeURIComponent).join('/')}?$select=id,parentReference`, { ok404: true });
+  if (eigen) return (ordnerPfad = `/drives/${eigen.parentReference.driveId}/items/${eigen.id}`);
   const link = konfig().ordnerLink;
-  if (link) {
-    const id = 'u!' + btoa(unescape(encodeURIComponent(link))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-    const it = await graph(`/shares/${id}/driveItem?$select=id,parentReference`);
-    return `/drives/${it.parentReference.driveId}/items/${it.id}`;
+  const fehler = t => Object.assign(new Error(t), { katalogZugriff: true });
+  if (!link) throw fehler('Katalog-Ordner nicht gefunden. Bitte Freigabe-Link in den Einstellungen eintragen.');
+  const id = 'u!' + btoa(unescape(encodeURIComponent(link))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+  try {
+    const it = await graph(`/shares/${id}/driveItem?$select=id,parentReference`, { kopf: { Prefer: 'redeemSharingLink' } });
+    return (ordnerPfad = `/drives/${it.parentReference.driveId}/items/${it.id}`);
+  } catch (e) {
+    if (e.status === 403 || e.status === 401) throw fehler('Kein Zugriff auf den Katalog. Bitte bei Alessandro melden (Freigabe oder Berechtigung fehlt).');
+    if (e.status === 404 || e.status === 400) throw fehler('Freigabe-Link des Katalogs ungültig. Bitte bei Alessandro melden.');
+    throw e;
   }
-  const it = await graph(`/me/drive/root:/${EIGENER_ORDNER.split('/').map(encodeURIComponent).join('/')}?$select=id,parentReference`);
-  return `/drives/${it.parentReference.driveId}/items/${it.id}`;
 }
 
 // Datei aus dem App-Ordner holen, nur wenn sie sich geändert hat (eTag). Liefert { neu, etag, blob }.

@@ -4,7 +4,7 @@ import * as od from './onedrive.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -404,6 +404,7 @@ async function abgleich(laut = false) {
     status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')} · abgeglichen ${new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`);
   } catch (e) {
     if (e instanceof od.AnmeldungNoetig) status('Anmeldung abgelaufen, hier tippen zum Anmelden.', true);
+    else if (e.katalogZugriff) status(e.message, true);
     else status('Offline oder OneDrive nicht erreichbar. Gespeicherter Katalog wird genutzt.', true);
   }
 }
