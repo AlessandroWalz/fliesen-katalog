@@ -87,7 +87,12 @@ if (!process.env.KATALOG) {
   await page.click('#fdlg [data-step="1"]');
   await page.fill('#fdlg input[data-k="name"]', 'Muster'); await page.dispatchEvent('#fdlg input[data-k="name"]', 'change');
   await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');
+  await page.click('#fdlg .mkfrage label:has-text("Nein")'); await page.waitForTimeout(100);
   await page.click('#fdlg .d-fuss [data-step="2"]');
+  pruefe(!(await page.locator('#fdlg .papier').textContent()).includes('Mengenangaben des Kunden'), 'Satz zu Mengenangaben abgewählt');
+  await page.click('#fdlg .steps [data-step="1"]'); await page.click('#fdlg .mkfrage label:has-text("Ja")'); await page.waitForTimeout(100);
+  await page.click('#fdlg .d-fuss [data-step="2"]');
+  pruefe((await page.locator('#fdlg .papier').textContent()).includes('Mengenangaben des Kunden'), 'Satz zu Mengenangaben angewählt');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Sehr geehrte Familie Muster,'), 'Vorschau mit Anrede');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('33,61 €') && (await page.locator('#fdlg .papier').textContent()).includes('19,00 % MwSt.'), 'Angebot netto wie Vorlage: freier VK 33,61 € netto, Summe, MwSt., Endsumme');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Lieferung bis Bordsteinkante') && (await page.locator('#fdlg .papier').textContent()).includes('96,00 €'), 'Angebot mit Position Lieferung bis Bordsteinkante 96 €');

@@ -398,3 +398,5 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
 .kundenseite h1{font-size:24px}
 .kundenseite .k-ma{margin-top:48px;font-size:14px}
 .kundenseite button.link{background:none;border:0;color:var(--muted);text-decoration:underline;font:inherit;cursor:pointer;padding:8px}
+.fk.ja{flex-direction:row;align-items:flex-start;gap:10px;color:var(--text)}.fk.ja input{width:20px;height:20px;flex:0 0 20px;margin-top:2px;accent-color:var(--primary)}
+.mkfrage .seg2{margin-top:6px}.mkfrage.offen>span{color:var(--warning)}

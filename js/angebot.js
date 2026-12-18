@@ -73,11 +73,13 @@ export function aufbau(r, o, kunde) {
   if (ep) { zeilen.push({ art: 'ep' }); pos(1, 'psch', [`Lieferung${ort ? ' nach ' + ort : ''}`, 'bis Bordsteinkante'], r.lfNetto, true); }
   netto = rund(netto);
   const mwst = rund(netto * MWST_SATZ);
-  return { zeilen, netto, mwst, ende: rund(netto + mwst), abholung, kg: r.fr?.kg || 0 };
+  return { zeilen, netto, mwst, ende: rund(netto + mwst), abholung, kg: r.fr?.kg || 0, mengeKunde: o.mengeKunde === true };
 }
 
 export const ZAHLUNG = ['50% Anzahlung innerhalb 8 Tagen nach Auftragsvergabe;', 'Restbetrag bei Lieferung bzw. Abholung in bar oder per EC-Karte.'];
-export const HINWEIS = ['Dieses Angebot wurde anhand der Maß- bzw. Mengenangaben des Kunden erstellt.', 'Die Rücknahme von Bestellwaren ist ausgeschlossen.'];
+export const MENGE_KUNDE = 'Dieses Angebot wurde anhand der Maß- bzw. Mengenangaben des Kunden erstellt.';
+// Satz zu den Mengenangaben nur, wenn der Kunde die Mengen ermittelt hat (wird beim Angebot abgefragt)
+export const hinweis = mengeKunde => [...(mengeKunde ? [MENGE_KUNDE] : []), 'Die Rücknahme von Bestellwaren ist ausgeschlossen.'];
 // Gültigkeit vier Wochen und Hinweis auf die AGB (nur online, kein PDF anhängen)
 export const gueltig = d => [`Dieses Angebot ist gültig bis ${datum(new Date(d.getTime() + 28 * 864e5))} (vier Wochen).`,
   'Es gelten unsere Allgemeinen Geschäftsbedingungen, einsehbar unter www.marmor-walz.de/agb.'];
@@ -175,7 +177,7 @@ export function erstelle(daten, bilder) {
   y += 88;
 
   // ---------- Bedingungen und Unterschrift ----------
-  const block = [['Zahlungsbedingungen:', true], ['', false], ...ZAHLUNG.map(t => [t, false]), ['', false], ...HINWEIS.map(t => [t, false]), ['', false], ...gueltig(daten.datum).map(t => [t, false]),
+  const block = [['Zahlungsbedingungen:', true], ['', false], ...ZAHLUNG.map(t => [t, false]), ['', false], ...hinweis(a.mengeKunde).map(t => [t, false]), ['', false], ...gueltig(daten.datum).map(t => [t, false]),
     ...(a.abholung ? [['', false], [abholText(a.kg), false]] : []), ['', false], [UNTERSCHRIFT, true], ['', false], ['Auftrag erteilt:', true]];
   const bz = block.flatMap(([t, f]) => t ? umbrechen(t, RECHTS - LINKS, 10, f).map(x => [x, f]) : [['', false]]);
   if (y + bz.length * 11 + 34 > H - FUSS_H - 8) kopfFolge();

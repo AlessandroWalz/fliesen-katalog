@@ -5,7 +5,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.3.2';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -268,7 +268,7 @@ function korbZeigen() {
       : '<p class="leer" style="margin:24px auto">Der Warenkorb ist leer. Öffne eine Fliese, trag die m² ein und tippe auf „In den Warenkorb“.</p>';
   } else if (s === 1) {
     const f = (k, l, typ = 'text', w = '', extra = '') => `<label class="fk ${w}"><span>${l}</span><input data-k="${k}" type="${typ}" value="${esc(kunde[k])}" ${extra}></label>`;
-    inhalt = `<div class="formular"><label class="fk"><span>Anrede</span><select data-k="anrede">${['Herr', 'Frau', 'Familie', 'Firma'].map(a => `<option ${a === kunde.anrede ? 'selected' : ''}>${a}</option>`).join('')}</select></label>${f('vorname', 'Vorname')}${f('name', 'Nachname / Firma', 'text', '', 'list="kundenliste" autocomplete="off"')}${f('strasse', 'Straße, Hausnummer', 'text', 'breit')}${f('ort', 'PLZ und Ort', 'text', 'breit')}${f('telefon', 'Telefon', 'tel')}${f('mail', 'E-Mail', 'email')}${f('kundennr', 'Kundennr.')}${f('projektnr', 'Projektnummer')}${f('betreff', 'Referenz / Bauvorhaben', 'text', 'breit')}${f('titel', 'Überschrift', 'text', 'breit', 'placeholder="Angebot über Feinsteinzeug-Fliesen"')}${f('lieferzeit', 'Lieferzeit', 'text', 'breit', 'placeholder="z. B. ca. Mitte/Ende Januar 2027 (leer = kein Satz)"')}${f('berater', 'Berater (Unterschrift)')}${f('zeichen', 'Zeichen', 'text', '', 'placeholder="z. B. WA"')}${f('angnr', 'Angebotsnummer', 'text', '', `placeholder="${esc(angebotsNr || 'leer = automatisch')}"`)}</div><datalist id="kundenliste"></datalist>
+    inhalt = `<div class="formular"><label class="fk"><span>Anrede</span><select data-k="anrede">${['Herr', 'Frau', 'Familie', 'Firma'].map(a => `<option ${a === kunde.anrede ? 'selected' : ''}>${a}</option>`).join('')}</select></label>${f('vorname', 'Vorname')}${f('name', 'Nachname / Firma', 'text', '', 'list="kundenliste" autocomplete="off"')}${f('strasse', 'Straße, Hausnummer', 'text', 'breit')}${f('ort', 'PLZ und Ort', 'text', 'breit')}${f('telefon', 'Telefon', 'tel')}${f('mail', 'E-Mail', 'email')}${f('kundennr', 'Kundennr.')}${f('projektnr', 'Projektnummer')}${f('betreff', 'Referenz / Bauvorhaben', 'text', 'breit')}${f('titel', 'Überschrift', 'text', 'breit', 'placeholder="Angebot über Feinsteinzeug-Fliesen"')}${f('lieferzeit', 'Lieferzeit', 'text', 'breit', 'placeholder="z. B. ca. Mitte/Ende Januar 2027 (leer = kein Satz)"')}${f('berater', 'Berater (Unterschrift)')}${f('zeichen', 'Zeichen', 'text', '', 'placeholder="z. B. WA"')}<div class="fk breit mkfrage${opt.mengeKunde == null ? ' offen' : ''}"><span>Hat der Kunde die Mengen ermittelt? Bei „Ja“ steht im Angebot: „Dieses Angebot wurde anhand der Maß- bzw. Mengenangaben des Kunden erstellt.“</span><div class="seg seg2"><label class="${opt.mengeKunde === true ? 'an' : ''}"><input type="radio" name="mk" value="ja" ${opt.mengeKunde === true ? 'checked' : ''}>Ja, Mengen vom Kunden</label><label class="${opt.mengeKunde === false ? 'an' : ''}"><input type="radio" name="mk" value="nein" ${opt.mengeKunde === false ? 'checked' : ''}>Nein</label></div></div>${f('angnr', 'Angebotsnummer', 'text', '', `placeholder="${esc(angebotsNr || 'leer = automatisch')}"`)}</div><datalist id="kundenliste"></datalist>
     <div class="d-fuss"><button class="knopf" data-step="0">Zurück</button><button class="knopf an" data-step="2">Angebot ansehen</button></div>`;
   } else {
     inhalt = `<div class="papier">${vorschau(r)}</div><div class="d-fuss"><button class="knopf an" id="pdf">PDF erstellen</button><button class="knopf" data-step="1">Zurück</button></div><p class="netto" id="pdfmsg" style="margin:8px 0 0"></p>`;
@@ -292,7 +292,7 @@ function vorschau(r) {
   <div class="blatt">${kopf}<div class="bi">${bilder?.kopf ? '' : '<div class="babs">Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim</div>'}<div class="badr"><div>${adr.slice(0, 2).map(esc).join('<br>')}</div><div>Angebotsnummer&nbsp; : ${esc(d.nummer)}<br>Seite 2</div></div>
   <table class="btab"><thead><tr><th>Pos.</th><th>Menge Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody><tr><td colspan="5" class="buet">Übertrag: ${eur(0)}</td></tr>${a.zeilen.map(zeile).join('')}</tbody></table>
   <table class="bsum"><tr><td>Summe</td><td>${eur(a.netto)}</td></tr><tr><td>19,00 % MwSt.</td><td>${eur(a.mwst)}</td></tr><tr class="end"><td>Endsumme</td><td>${eur(a.ende)}</td></tr></table>
-  <p><b>Zahlungsbedingungen:</b></p><p>${angebot.ZAHLUNG.map(esc).join('<br>')}</p><p>${angebot.HINWEIS.map(esc).join('<br>')}</p><p>${angebot.gueltig(d.datum).map(esc).join('<br>')}</p>${a.abholung ? `<p>${esc(angebot.abholText(a.kg))}</p>` : ''}
+  <p><b>Zahlungsbedingungen:</b></p><p>${angebot.ZAHLUNG.map(esc).join('<br>')}</p><p>${angebot.hinweis(a.mengeKunde).map(esc).join('<br>')}</p><p>${angebot.gueltig(d.datum).map(esc).join('<br>')}</p>${a.abholung ? `<p>${esc(angebot.abholText(a.kg))}</p>` : ''}
   <p><b>${esc(angebot.UNTERSCHRIFT)}</b></p><p><b>Auftrag erteilt:</b></p><div class="bunterschrift"><span>Ort, Datum</span><span>Unterschrift Auftraggeber</span></div></div>${fuss}</div>`;
 }
 function nummer() {
@@ -316,6 +316,7 @@ async function pdfErstellen() {
   const msg = $('pdfmsg');
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
   if (!kunde.name) { msg.textContent = 'Bitte zuerst den Namen des Kunden eintragen.'; opt.schritt = 1; korbZeigen(); return; }
+  if (opt.mengeKunde == null) { opt.schritt = 1; korbZeigen(); toast('Bitte noch angeben, ob der Kunde die Mengen ermittelt hat.'); return; }
   const r = rechnen();
   const nr = kunde.angnr || angebotsNr;
   const blob = angebot.erstelle({ nummer: nr, datum: new Date(), kunde, berater: kunde.berater, a: r.a }, bilder);
@@ -554,12 +555,12 @@ $('fdlg').addEventListener('click', e => {
   if (w) { korb.splice(+w.dataset.weg, 1); angebotsNr = ''; korbSpeichern(); korbZeigen(); return; }
   const st = e.target.closest('[data-step]');
   if (st && !st.disabled) { opt.schritt = +st.dataset.step; korbZeigen(); $('fdlg').querySelector('.d-body').scrollTop = 0; return; }
-  if (e.target.closest('#leeren')) { korb = []; opt.frNetto = null; angebotsNr = ''; korbSpeichern(); korbZeigen(); }
+  if (e.target.closest('#leeren')) { korb = []; opt.frNetto = null; opt.mengeKunde = null; angebotsNr = ''; korbSpeichern(); korbZeigen(); }
   if (e.target.closest('#pdf')) pdfErstellen();
 });
 $('fdlg').addEventListener('change', async e => {
   const g = e.target;
-  if (g.id === 'o-einzel') opt.einzel = g.checked; else if (g.id === 'o-pav') opt.pavullo = g.checked; else if (g.id === 'o-zeit') opt.zeit = g.checked; else if (g.id === 'o-avis') opt.avis = g.checked; else if (g.id === 'o-fa') opt.frMit = g.checked;
+  if (g.id === 'o-einzel') opt.einzel = g.checked; else if (g.id === 'o-pav') opt.pavullo = g.checked; else if (g.id === 'o-zeit') opt.zeit = g.checked; else if (g.id === 'o-avis') opt.avis = g.checked; else if (g.id === 'o-fa') opt.frMit = g.checked; else if (g.name === 'mk') opt.mengeKunde = g.value === 'ja';
   else if (g.id === 'o-fb') opt.frNetto = parseFloat(g.value) || 0; else if (g.id === 'tz') opt.treibstoff = parseFloat(g.value) || 0;
   else if (g.dataset.n != null) { const k = korb[+g.dataset.n], fm = T.find(x => x.id === k.id)?.fm[k.i]; k.m2 = fm ? aufKarton(fm, Math.max(0, parseFloat(g.value) || 0)) : Math.max(0, parseFloat(g.value) || 0); opt.frNetto = null; }
   else if (g.dataset.vkn != null) { const v = parseFloat(g.value), k = korb[+g.dataset.vkn]; delete k.vkb; k.vkn = v > 0 ? Math.round(v * 100) / 100 : undefined; angebotsNr = ''; }
