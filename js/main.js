@@ -391,7 +391,7 @@ function vorbereiten(kat) {
   document.body.classList.remove('kunde');
   K = kat;
   T = kat.fliesen;
-  for (const t of T) { t._kz = t.h === 'Mirage' ? kuerzel(t) : []; t._kz.forEach(k => KZ_VOR.add(k.slice(0, 2).toLowerCase())); }
+  for (const t of T) { t._kz = [...new Set([...(t.kz || []), ...(t.h === 'Mirage' ? kuerzel(t) : [])])]; t._kz.forEach(k => /\d/.test(k) && KZ_VOR.add(k.slice(0, 2).toLowerCase())); }
   for (const t of T) t._q = ' ' + such([t.h, t.s, t.n, t.farbe, t.optik, t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese', ...t.nr.map(n => n.nr), ...t._kz,
     ...t.fm.flatMap(x => [x.code, x.f, nennFormat(x.f), x.st + 'mm', x.ob, x.r, artFm(x), x.typ])].join(' ')) + ' ';
   nummernAnwenden();
