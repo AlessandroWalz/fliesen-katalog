@@ -403,3 +403,15 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
 .altnr{display:block}
 .fsum .tot-netto{text-align:right;margin:0;font-size:13px}
 .ertrag{margin-top:12px;border-top:1px solid var(--border);font-size:14px}.ertrag td{padding:5px 0;border:0}.ertrag .sum td{font-weight:600}.ertrag .gewinn td{color:var(--success)}
+/* Vorschau Seite 1 maßstabsgetreu wie das PDF (A4, Maße in cqw) */
+.papier .blatt.a4{position:relative;aspect-ratio:595/842;container-type:inline-size;font-family:Helvetica,Arial,sans-serif;font-size:1.68cqw;line-height:1.85cqw}
+.papier .blatt.a4 .bk{position:absolute;left:0;top:0;width:100%}
+.papier .blatt.a4 .afuss{position:absolute;left:0;bottom:0;width:100%}.papier .blatt.a4 .afuss .bk{position:static}
+.papier .ap{position:absolute;white-space:nowrap}
+.papier .ap.z11 p{margin:0 0 1.85cqw;white-space:normal}
+.papier .ap .agruss{margin-top:7.4cqw}
+.papier .ap.gross{font-size:2.35cqw;font-weight:700}
+.papier .ap.mittel{font-size:1.85cqw}
+.papier .ap.babs{font-size:1.1cqw;color:var(--papier-mute)}
+.papier .ainfo{display:grid;row-gap:0;line-height:2.18cqw}
+.papier .ainfo span{white-space:nowrap;line-height:2.18cqw}

@@ -8,6 +8,7 @@ const B = 595.28, H = 841.89;
 const LINKS = 58, RECHTS = B - 42, INFO_X = 364, INFO_W = 84;  // Maße aus der Vorlage 26-3692-AN
 const KOPF_H = 185, FUSS_H = 87, UNTEN = 125;
 export const MWST_SATZ = 0.19;
+export const SEITE1 = { adr: [71, 161, 11], titel: [INFO_X, 168], info: [INFO_X, 198, 13, INFO_W], ref: [LINKS, 264], betreff: [LINKS, 345], text: [LINKS, 380, 11], breite: RECHTS - LINKS, gruss: 44, B };
 
 const zahl = v => (Number(v) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const datum = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -23,9 +24,11 @@ export function anrede(k) {
 // Anschrift: Anrede, Name, Straße, Leerzeile, D-PLZ Ort
 export function anschrift(k) {
   const ort = (k.ort || '').trim();
-  return [k.anrede || '', [k.vorname, k.name].filter(Boolean).join(' '), k.strasse || '', '', /^\d{5}\b/.test(ort) ? 'D-' + ort : ort]
+  const strasse = String(k.strasse || '').trim().replace(/([a-zäöüß.])(\d)/gi, '$1 $2');  // „Westring13“ → „Westring 13“
+  return [k.anrede || '', [k.vorname, k.name].filter(Boolean).join(' '), strasse, '', /^\d{5}\b/.test(ort) ? 'D-' + ort : ort]
     .filter((z, i, a) => z || (i === 3 && a[2] && a[4]));
 }
+export const beraterName = s => String(s || '').split('||')[0].trim();
 export const ortOhnePlz = s => String(s || '').replace(/^\s*(D-)?\d{5}\s*/, '').trim();
 
 // Beschreibung einer Fliese wie in der Warenwirtschaft
@@ -60,6 +63,8 @@ export function aufbau(r, o, kunde) {
     zeilen.push({ art: 'pos', nr: ++nr, menge, einheit, text, preis, summe, ep });
   };
   zeilen.push({ art: 'kopf', text: abholung ? 'Abholung in Bornheim von:' : `Lieferung${ort ? ' nach ' + ort : ''} bis Bordsteinkante:`, stil: 'u' });
+  // Gruppenüberschrift wie „Frachtkosten“: Raum (Bad, Küche …), sonst „Fliesen“
+  if (r.pos.length && !(r.pos[0].raum || '').trim()) zeilen.push({ art: 'kopf', text: 'Fliesen', stil: 'b' });
   for (const p of r.pos) {
     const rm = (p.raum || '').trim();
     if (rm && rm !== raum) zeilen.push({ art: 'kopf', text: rm, stil: 'b' });
@@ -123,14 +128,14 @@ export function erstelle(daten, bilder) {
   adresse.forEach((z, i) => text(z, LINKS + 13, 161 + i * 11));
   text('Angebot', INFO_X, 168, { fett: true, size: 14 });
   infoblock(daten, 1).forEach(([l, w], i) => { text(l, INFO_X, 198 + i * 13); text(': ' + w, INFO_X + INFO_W, 198 + i * 13); });
-  text('Referenz/BV  :' + (k.betreff ? '  ' + k.betreff : ''), LINKS, 264);
+  if (k.betreff) text('Referenz/BV  :  ' + k.betreff, LINKS, 264);
   text(k.titel || 'Angebot über Feinsteinzeug-Fliesen', LINKS, 345, { fett: true, size: 11 });
   y = 380;
   for (const absatz of anschreiben(k)) {
     if (!absatz) { y += 11; continue; }
     for (const z of umbrechen(absatz, RECHTS - LINKS)) { text(z, LINKS, y); y += 11; }
   }
-  y += 44; text(daten.berater || '', LINKS, y);
+  y += 44; text(beraterName(daten.berater), LINKS, y);
 
   // ---------- ab Seite 2: Positionen ----------
   const sp = { pos: LINKS, menge: 153, text: 176, preis: 485, summe: RECHTS + 2 };

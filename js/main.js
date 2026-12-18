@@ -287,9 +287,17 @@ function vorschau(r) {
     : `<tr><td>${z.nr}</td><td>${z.menge.toLocaleString('de-DE', { minimumFractionDigits: 2 })} ${esc(z.einheit)}</td><td>${z.text.map(esc).join('<br>')}</td><td>${eur(z.preis)}</td><td>${z.ep ? 'E.P.' : eur(z.summe)}</td></tr>`;
   const kopf = bilder?.kopf ? `<img class="bk" src="${bilder.kopf}" alt="Briefkopf">` : '<div class="brief-band">W A L Z</div>';
   const fuss = bilder?.fuss ? `<img class="bk" src="${bilder.fuss}" alt="Fußzeile">` : '';
-  return `<div class="blatt">${kopf}<div class="bi">${bilder?.kopf ? '' : '<div class="babs">Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim</div>'}
-  <div class="badr"><div>${adr.map(z => esc(z) || '&nbsp;').join('<br>')}<p class="bref">Referenz/BV&nbsp; : ${esc(kunde.betreff)}</p></div><div class="binfo"><b>Angebot</b>${angebot.infoblock(d, 1).map(([l, w]) => `<span>${esc(l)}</span><span>: ${esc(w)}</span>`).join('')}</div></div>
-  <h4>${esc(kunde.titel || 'Angebot über Feinsteinzeug-Fliesen')}</h4>${angebot.anschreiben(kunde).filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}<p class="bunter">${esc(kunde.berater)}</p></div>${fuss}</div>
+  // Seite 1 an denselben Stellen wie im PDF (Maße in pt, umgerechnet auf die Breite des Blatts)
+  const L = angebot.SEITE1, u = pt => (pt / L.B * 100).toFixed(2) + 'cqw', at = (x, y, inhalt, kl = '') => `<div class="ap ${kl}" style="left:${u(x)};top:${u(y - 9)}">${inhalt}</div>`;
+  const absaetze = angebot.anschreiben(kunde).reduce((a, t) => (t ? a.push(t) : 0, a), []);
+  return `<div class="blatt a4">${kopf}${bilder?.kopf ? '' : at(L.adr[0], 147, 'Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim', 'babs')}
+  ${at(L.adr[0], L.adr[1], adr.map(z => esc(z) || '&nbsp;').join('<br>'), 'z11')}
+  ${at(L.titel[0], L.titel[1] - 3, 'Angebot', 'gross')}
+  ${at(L.info[0], L.info[1], `<div class="ainfo" style="grid-template-columns:minmax(${u(L.info[3])},max-content) auto;column-gap:0.6cqw">${angebot.infoblock(d, 1).map(([l, w]) => `<span>${esc(l)}</span><span>: ${esc(w)}</span>`).join('')}</div>`)}
+  ${kunde.betreff ? at(L.ref[0], L.ref[1], 'Referenz/BV&nbsp; :&nbsp; ' + esc(kunde.betreff)) : ''}
+  ${at(L.betreff[0], L.betreff[1], `<b>${esc(kunde.titel || 'Angebot über Feinsteinzeug-Fliesen')}</b>`, 'mittel')}
+  ${at(L.text[0], L.text[1], `<div style="width:${u(L.breite)}">${absaetze.map(t => `<p>${esc(t)}</p>`).join('')}<p class="agruss">${esc(angebot.beraterName(kunde.berater))}</p></div>`, 'z11')}
+  ${fuss ? `<div class="afuss">${fuss}</div>` : ''}</div>
   <div class="blatt">${kopf}<div class="bi">${bilder?.kopf ? '' : '<div class="babs">Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim</div>'}<div class="badr"><div>${adr.slice(0, 2).map(esc).join('<br>')}</div><div>Angebotsnummer&nbsp; : ${esc(d.nummer)}<br>Seite 2</div></div>
   <table class="btab"><thead><tr><th>Pos.</th><th>Menge Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody><tr><td colspan="5" class="buet">Übertrag: ${eur(0)}</td></tr>${a.zeilen.map(zeile).join('')}</tbody></table>
   <table class="bsum"><tr><td>Summe</td><td>${eur(a.netto)}</td></tr><tr><td>19,00 % MwSt.</td><td>${eur(a.mwst)}</td></tr><tr class="end"><td>Endsumme</td><td>${eur(a.ende)}</td></tr></table>
@@ -458,7 +466,7 @@ async function start() {
   lieferTarif = (await db.hole('liefertarif')) || null;
   if (gespeichert) { korb = gespeichert.korb || []; Object.assign(opt, gespeichert.opt || {}, { schritt: 0 }); if (!['abholung', 'lieferung'].includes(opt.lief)) opt.lief = /abholung/i.test(opt.lief) ? 'abholung' : 'lieferung'; kunde = { ...kunde, ...(gespeichert.kunde || {}) }; }
   const kt = await od.konto();
-  if (kt && !kunde.berater) kunde.berater = kt.name || '';
+  if (kt && !kunde.berater) kunde.berater = (kt.name || '').split('||')[0].trim();  // „Alessandro Walz || Marmor-Walz GmbH“ → Name
   bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
   const kat = await db.hole('katalog');
   if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; linkOeffnen(); }
