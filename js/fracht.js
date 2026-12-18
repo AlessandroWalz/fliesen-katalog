@@ -26,8 +26,8 @@ export function berechne(pos, tarif, opt = {}) {
     // Einzelladung: Mindestverrechnung je Lieferung (z. B. 3 t) und volle Ladestellen-Gebühr.
     const sammel = r.mindest_kg || 3000, einzel = !!opt.einzel;
     const kgB = einzel ? Math.max(kgS, r.mindest_kg || 0) : kgS, mind = kgB > kgS;
-    zeilen.push({ text: `Rieder: ${kurz(kgS)} kg${mind ? `, berechnet Mindestmenge ${kurz(kgB)} kg` : ''} × ${eur(r.tonne)}/t`, betrag: kgB / 1000 * r.tonne });
-    if (tz) zeilen.push({ text: `Treibstoffzuschlag ${eur(tz)}/t`, betrag: kgB / 1000 * tz });
+    // Fracht und Treibstoffzuschlag in einer Zeile (Wunsch 18.12.)
+    zeilen.push({ text: `Rieder: ${kurz(kgS)} kg${mind ? `, berechnet Mindestmenge ${kurz(kgB)} kg` : ''} × ${eur(r.tonne + (tz || 0))}/t${tz ? ` (inkl. Treibstoff ${eur(tz)}/t)` : ''}`, betrag: kgB / 1000 * (r.tonne + (tz || 0)) });
     const stellen = {};
     for (const p of sas) stellen[p.hersteller] = (stellen[p.hersteller] || 0) + p.kg;
     for (const [h, kg] of Object.entries(stellen)) zeilen.push(einzel
