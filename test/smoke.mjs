@@ -81,15 +81,9 @@ if (!process.env.KATALOG) {
   await page.click('#fdlg .seg2 label:has-text("Abholung")'); await page.waitForTimeout(100);
   pruefe((await page.locator('#fdlg .lief').textContent()).includes('holt die Ware'), 'Abholung ohne Lieferpreis');
   await page.click('#fdlg .seg2 label:has-text("Lieferung")'); await page.waitForTimeout(100);
-  await page.fill('#lf-ort', '76829 Landau'); await page.dispatchEvent('#lf-ort', 'change'); await page.waitForTimeout(100);
-  await page.fill('#lf-km', '20'); await page.dispatchEvent('#lf-km', 'change'); await page.waitForTimeout(100);
-  const lt = await page.locator('#fdlg .lief').textContent();
-  pruefe(lt.includes('1.880 kg (bis 3,5 t)') && lt.includes('96,00 €'), 'Lieferung 1.880 kg, 20 km: 60 + 20 × 1,80 = 96 €: ' + lt.slice(0, 0));
-  await page.check('#fdlg input[name="lfart"][value="hand"]'); await page.waitForTimeout(100);
-  await page.fill('#lf-betrag', '75'); await page.dispatchEvent('#lf-betrag', 'change'); await page.waitForTimeout(100);
-  pruefe((await page.locator('#fdlg .fsum').last().textContent()).includes('Lieferung 75,00 €'), 'Lieferpreis von Hand 75 € in der Summe');
-  await page.check('#fdlg input[name="lfart"][value="auto"]'); await page.waitForTimeout(100);
-  pruefe(await page.inputValue('#lf-km') === '20', 'km für PLZ gemerkt');
+  pruefe(await page.locator('#lf-ort').count() === 0 && await page.locator('#fdlg input[name="lfart"]').count() === 0, 'Lieferpreis nur von Hand (Berechnung ausgeblendet)');
+  await page.fill('#lf-betrag', '96'); await page.dispatchEvent('#lf-betrag', 'change'); await page.waitForTimeout(100);
+  pruefe((await page.locator('#fdlg .fsum').last().textContent()).includes('Lieferung 96,00 €'), 'Lieferpreis von Hand 96 € in der Summe');
   await page.click('#fdlg [data-step="1"]');
   await page.fill('#fdlg input[data-k="name"]', 'Muster'); await page.dispatchEvent('#fdlg input[data-k="name"]', 'change');
   await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');

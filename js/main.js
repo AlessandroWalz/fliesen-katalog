@@ -32,6 +32,8 @@ let anzahl = SEITE, nrArt = 'Fliese';
 let korb = [];             // [{ id, i, m2 }]
 const opt = { zeit: false, avis: false, frMit: true, frBetrag: null, schritt: 0, treibstoff: null,
   lief: 'lieferung', lfManuell: false, lfBetrag: null, lfOrt: '', km: null };  // Lieferung zum Kunden bis Bordsteinkante oder Abholung
+// Automatische Lieferpreise (Gewicht + km) erst einschalten, wenn eigene Preise feststehen (Entscheidung 18.12.)
+const AUTO_LIEFERUNG = false;
 let lieferTarif = null;    // eigener Tarif (Einstellungen), sonst katalog.fracht.lieferung, sonst Platzhalter
 let kmListe = {};          // gemerkte Entfernungen je PLZ
 const tarif = () => lieferTarif || K?.fracht?.lieferung || fracht.LIEFER_TARIF;
@@ -222,7 +224,7 @@ function rechnen() {
 function lieferung(kg) {
   if (opt.lief === 'abholung') return null;
   const ort = opt.lfOrt || kunde.ort || '';
-  if (opt.lfManuell) return { betrag: opt.lfBetrag || 0, ort, text: '' };
+  if (opt.lfManuell || !AUTO_LIEFERUNG) return { betrag: opt.lfBetrag || 0, ort, text: '' };
   const b = fracht.lieferpreis(tarif(), kg, opt.km ?? kmListe[plzAus(ort)]);
   return b ? { ...b, ort } : { betrag: 0, ort, text: '', fehlt: true };
 }
@@ -235,8 +237,8 @@ function lieferBlock(r) {
   return `<div class="fsum lief"><p class="lbl2">Lieferung zum Kunden</p>
   <div class="seg seg2" role="radiogroup" aria-label="Abholung oder Lieferung"><label class="${ab ? 'an' : ''}"><input type="radio" name="lief" value="abholung" ${ab ? 'checked' : ''}>Abholung</label><label class="${ab ? '' : 'an'}"><input type="radio" name="lief" value="lieferung" ${ab ? '' : 'checked'}>Lieferung bis Bordsteinkante</label></div>
   ${ab ? '<p class="m">Der Kunde holt die Ware in unserem Lager in Bornheim ab. Im Angebot steht keine Lieferposition.</p>' : `
-  <div class="fopt"><label><input type="radio" name="lfart" value="auto" ${opt.lfManuell ? '' : 'checked'}> Preis berechnen</label><label><input type="radio" name="lfart" value="hand" ${opt.lfManuell ? 'checked' : ''}> Preis selbst eingeben</label></div>
-  ${opt.lfManuell ? `<div class="fopt"><label>Lieferung <input type="number" id="lf-betrag" min="0" step="1" inputmode="decimal" value="${opt.lfBetrag ?? ''}" placeholder="0"> € brutto</label></div>` : `
+  ${AUTO_LIEFERUNG ? `<div class="fopt"><label><input type="radio" name="lfart" value="auto" ${opt.lfManuell ? '' : 'checked'}> Preis berechnen</label><label><input type="radio" name="lfart" value="hand" ${opt.lfManuell ? 'checked' : ''}> Preis selbst eingeben</label></div>` : ''}
+  ${opt.lfManuell || !AUTO_LIEFERUNG ? `<div class="fopt"><label>Lieferung <input type="number" id="lf-betrag" min="0" step="1" inputmode="decimal" value="${opt.lfBetrag ?? ''}" placeholder="0"> € brutto</label></div>` : `
   <div class="fopt"><label>PLZ und Ort <input type="text" id="lf-ort" class="lf-ort" value="${esc(ort)}" placeholder="z. B. 76829 Landau" autocomplete="off"></label><label>Entfernung <input type="number" id="lf-km" min="0" step="1" inputmode="numeric" value="${km}" placeholder="km"> km einfach</label>${karte}</div>
   ${lf?.fehlt ? '<p class="m">Entfernung eintragen, dann rechnet die App den Preis aus Gewicht und Kilometern. Die Kilometer merkt sich die App je PLZ.</p>' : `<table><tbody><tr><td>${esc(lf.text)}</td><td class="r">${eur(lf.betrag)}</td></tr></tbody></table>`}
   ${tarif() === fracht.LIEFER_TARIF ? '<p class="m warn">Platzhalter-Tarif: bitte unter Einstellungen die echten Lieferpreise eintragen.</p>' : ''}`}
@@ -343,9 +345,9 @@ async function einstellungen() {
   const k = od.konfig(), kt = await od.konto();
   $('edlg').innerHTML = `<div class="d-wrap">${zu('ezu')}<div class="d-body einst"><h2>Einstellungen</h2>
   <h3>Darstellung</h3><div class="seg seg3" role="group" aria-label="Darstellung">${[['auto', 'Automatisch'], ['hell', 'Hell'], ['dunkel', 'Dunkel']].map(([v, l]) => `<button data-theme-w="${v}" class="${(localStorage.getItem('theme') || 'auto') === v ? 'an' : ''}">${l}</button>`).join('')}</div>
-  <h3>Lieferpreise (bis Bordsteinkante, brutto)</h3><p>Preis = Grundpreis + Kilometer (einfache Strecke ab Lager) × Satz, Stufe nach Gesamtgewicht. ${lieferTarif ? 'Eigene Preise dieses Geräts.' : K?.fracht?.lieferung ? 'Preise aus der Katalog-Datei.' : '<b>Noch Platzhalter-Preise.</b>'}</p>
+  ${AUTO_LIEFERUNG ? `<h3>Lieferpreise (bis Bordsteinkante, brutto)</h3><p>Preis = Grundpreis + Kilometer (einfache Strecke ab Lager) × Satz, Stufe nach Gesamtgewicht. ${lieferTarif ? 'Eigene Preise dieses Geräts.' : K?.fracht?.lieferung ? 'Preise aus der Katalog-Datei.' : '<b>Noch Platzhalter-Preise.</b>'}</p>
   <table class="lt"><thead><tr><th>bis kg</th><th>Grundpreis €</th><th>€ je km</th></tr></thead><tbody>${tarif().stufen.map((x, i) => `<tr><td><input type="number" inputmode="numeric" data-lt="bis" data-i="${i}" value="${x.bis ?? ''}" placeholder="darüber"></td><td><input type="number" inputmode="decimal" step="0.5" data-lt="grund" data-i="${i}" value="${x.grund}"></td><td><input type="number" inputmode="decimal" step="0.05" data-lt="km" data-i="${i}" value="${x.km}"></td></tr>`).join('')}</tbody></table>
-  <div class="d-fuss"><button class="knopf" id="e-lt">Lieferpreise speichern</button>${lieferTarif ? '<button class="knopf" id="e-lt0">Zurücksetzen</button>' : ''}</div>
+  <div class="d-fuss"><button class="knopf" id="e-lt">Lieferpreise speichern</button>${lieferTarif ? '<button class="knopf" id="e-lt0">Zurücksetzen</button>' : ''}</div>` : ''}
   <h3>Microsoft-Anmeldung</h3><p>${kt ? 'Angemeldet als ' + esc(kt.name || kt.konto) : 'Nicht angemeldet.'} Der Katalog kommt aus OneDrive, Ordner „MW Fliesen-Katalog/App“.</p>
   <div class="d-fuss">${kt ? '<button class="knopf" id="e-ab">Abmelden</button><button class="knopf an" id="e-neu">Katalog jetzt abgleichen</button>' : `<button class="knopf an" id="e-an" ${od.eingerichtet() ? '' : 'disabled'}>Bei Microsoft anmelden</button>`}</div>
   <details ${od.eingerichtet() ? '' : 'open'}><summary>Einrichtung</summary>
