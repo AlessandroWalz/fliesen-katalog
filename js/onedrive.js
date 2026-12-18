@@ -132,10 +132,11 @@ async function appOrdner() {
 // Datei aus dem App-Ordner holen, nur wenn sie sich geändert hat (eTag). Liefert { neu, etag, blob }.
 export async function holeAusApp(name, altEtag) {
   const basis = await appOrdner();
-  const meta = await graph(`${basis}:/${encodeURIComponent(name)}?$select=eTag,lastModifiedDateTime`, { ok404: true });
+  const pf = name.split('/').map(encodeURIComponent).join('/');  // auch Unterordner, z. B. bilder/klein/x.jpg
+  const meta = await graph(`${basis}:/${pf}?$select=eTag,lastModifiedDateTime`, { ok404: true });
   if (!meta) return { fehlt: true };
   if (meta.eTag === altEtag) return { neu: false, etag: meta.eTag };
-  const r = await graph(`${basis}:/${encodeURIComponent(name)}:/content`, { roh: true });
+  const r = await graph(`${basis}:/${pf}:/content`, { roh: true });
   return { neu: true, etag: meta.eTag, geaendert: meta.lastModifiedDateTime, blob: await r.blob() };
 }
 
