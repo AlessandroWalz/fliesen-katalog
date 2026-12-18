@@ -26,11 +26,12 @@ function qrZeichnen(doc, text, x, y, groesse) {
   }
 }
 
-function etikett(doc, t, x, y) {
+function etikett(doc, t, x, y, nurCode) {
   doc.setLineDashPattern([1, 1], 0); doc.setDrawColor(170); doc.setLineWidth(0.2);
   doc.rect(x, y, BREITE, HOEHE);  // Schnittlinie
   doc.setLineDashPattern([], 0);
-  const q = 30;
+  const q = nurCode ? 34 : 30;
+  if (nurCode) { qrZeichnen(doc, link(t.id), x + (BREITE - q) / 2, y + (HOEHE - q) / 2, q); return; }
   qrZeichnen(doc, link(t.id), x + 1.5, y + (HOEHE - q) / 2, q);
   const tx = x + q + 2.5, tw = BREITE - q - 4.5;
   let ty = y + 6;
@@ -49,14 +50,14 @@ function etikett(doc, t, x, y) {
 }
 
 // Etiketten auf A4 (3 × 7 wie L7160, oben links beginnend), gibt ein PDF-Blob zurück
-export function erstelle(liste) {
+export function erstelle(liste, nurCode = false) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
   const sp = 3, zeilen = 7, rx = 7.2, ry = 15.1, lx = 2.5;
   liste.forEach((t, i) => {
     const p = i % (sp * zeilen);
     if (i && !p) doc.addPage();
-    etikett(doc, t, rx + (p % sp) * (BREITE + lx), ry + Math.floor(p / sp) * HOEHE);
+    etikett(doc, t, rx + (p % sp) * (BREITE + lx), ry + Math.floor(p / sp) * HOEHE, nurCode);
   });
   return doc.output('blob');
 }
