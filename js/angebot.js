@@ -111,8 +111,8 @@ export function erstelle(daten, bilder) {
   // ---------- Hinweise und Grüße ----------
   const gueltig = new Date(daten.datum.getTime() + 28 * 864e5);
   const hinweise = [
-    ...(daten.lieferart ? [`${daten.lieferart}.`] : []),
-    'Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. Lieferung nur in vollen Kartons.',
+    ...(daten.lieferart ? [daten.lieferart] : []),
+    daten.karton || 'Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. Lieferung nur in vollen Kartons.',
     'Farb- und Strukturabweichungen zur Ausstellungsware sind herstellungsbedingt möglich.',
     `Dieses Angebot ist gültig bis ${datum(gueltig)} (vier Wochen).`,
     ...(daten.hinweise || []),

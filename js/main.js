@@ -229,7 +229,11 @@ function lieferung(kg) {
   return b ? { ...b, ort } : { betrag: 0, ort, text: '', fehlt: true };
 }
 const LAGER = 'Hornbachstraße 3, 76879 Bornheim';
-const lieferText = () => opt.lief === 'abholung' ? 'Abholung in unserem Lager in Bornheim' : 'Lieferung bis Bordsteinkante';
+// Hinweis unter dem Angebot: Lieferung bis Bordsteinkante, oder bei Abholung Gesamtgewicht und passendes Fahrzeug
+const lieferText = kg => opt.lief === 'abholung'
+  ? `Abholung in unserem Lager in Bornheim. Das Gesamtgewicht der Ware beträgt ca. ${kurz(Math.ceil((kg || 0) / 10) * 10)} kg, bitte kommen Sie mit einem dafür geeigneten Fahrzeug bzw. Anhänger.`
+  : 'Lieferung bis Bordsteinkante.';
+const kartonText = () => `Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. ${opt.lief === 'abholung' ? 'Abgabe' : 'Lieferung'} nur in vollen Kartons.`;
 function lieferBlock(r) {
   const ab = opt.lief === 'abholung', lf = r.lf, ort = opt.lfOrt || kunde.ort || '', km = opt.km ?? kmListe[plzAus(ort)] ?? '';
   const ziel = [kunde.strasse, ort].filter(Boolean).join(', ');
@@ -281,7 +285,7 @@ function vorschau(r) {
   <h4>Angebot${kunde.betreff ? ': ' + esc(kunde.betreff) : ''}</h4><p>${esc(angebot.anrede(kunde))}</p><p>wir bedanken uns für Ihre Anfrage und unterbreiten Ihnen zu unseren Verkaufs-, Lieferungs- und Zahlungsbedingungen (auch unter www.marmor-walz.de/agb einsehbar) folgendes Angebot.</p>
   <table class="btab"><thead><tr><th>Pos.</th><th>Menge</th><th>Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody>${pos.map((p, i) => `<tr><td>${i + 1}</td><td>${p.menge.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td><td>${esc(p.einheit)}</td><td><b>${esc(p.titel)}</b><br><small>${esc(p.text)}</small></td><td>${eur(p.preis)}</td><td>${eur(p.menge * p.preis)}</td></tr>`).join('')}</tbody></table>
   <table class="bsum"><tr class="end"><td>Endsumme</td><td>${eur(r.ges)}</td></tr><tr class="kl"><td>darin enthalten 19 % MwSt.</td><td>${eur(r.ges - r.ges / MWST)}</td></tr></table>
-  <p><b>Bitte beachten Sie:</b></p><ul><li>${esc(lieferText())}.</li><li>Mengen ohne Verschnitt, bitte prüfen Sie die Flächen. Lieferung nur in vollen Kartons.</li><li>Farb- und Strukturabweichungen zur Ausstellungsware sind herstellungsbedingt möglich.</li><li>Dieses Angebot ist gültig bis ${d(new Date(heute.getTime() + 28 * 864e5))} (vier Wochen).</li></ul>
+  <p><b>Bitte beachten Sie:</b></p><ul><li>${esc(lieferText(r.fr.kg))}</li><li>${esc(kartonText())}</li><li>Farb- und Strukturabweichungen zur Ausstellungsware sind herstellungsbedingt möglich.</li><li>Dieses Angebot ist gültig bis ${d(new Date(heute.getTime() + 28 * 864e5))} (vier Wochen).</li></ul>
   <p>Wir würden uns freuen, Ihren Auftrag zu erhalten.</p><p>Freundliche Grüße<br>Marmor-Walz GmbH<br><br>${esc(kunde.berater)}</p></div>${bilder?.fuss ? `<img class="bk" src="${bilder.fuss}" alt="Fußzeile">` : ''}`;
 }
 function nummer() {
@@ -306,7 +310,7 @@ async function pdfErstellen() {
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
   if (!kunde.name) { msg.textContent = 'Bitte zuerst den Namen des Kunden eintragen.'; opt.schritt = 1; korbZeigen(); return; }
   const r = rechnen();
-  const blob = angebot.erstelle({ nummer: angebotsNr, datum: new Date(), kunde, berater: kunde.berater, betreff: kunde.betreff, lieferart: lieferText(),
+  const blob = angebot.erstelle({ nummer: angebotsNr, datum: new Date(), kunde, berater: kunde.berater, betreff: kunde.betreff, lieferart: lieferText(r.fr.kg), karton: kartonText(),
     positionen: angebot.positionen(r.pos, { mit: opt.frMit, betrag: r.frVK, titel: r.fr.verpackung ? 'Fracht und Verpackung' : 'Fracht' }, r.lf) }, bilder);
   const name = `Angebot ${angebotsNr} ${[kunde.name, kunde.betreff].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
   await kundeMerken();
