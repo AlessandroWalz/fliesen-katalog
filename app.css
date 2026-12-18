@@ -83,7 +83,7 @@ h1{font-size:clamp(30px,4vw,46px);line-height:1.1;margin:10px 0 14px;font-weight
 .muster{aspect-ratio:4/3;width:100%;position:relative;display:block}
 .muster .fm{position:absolute;left:10px;bottom:10px;background:var(--surface);color:var(--text);font-size:13px;padding:4px 9px;border-radius:8px;white-space:nowrap}
 .k-text{padding:12px 16px 14px;display:flex;flex-direction:column;gap:2px}
-.k-text b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k-text b{font-size:18px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}
 .k-text .m{color:var(--muted);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k-preis{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;margin-top:8px;font-size:15px;white-space:nowrap;gap:2px 10px}
 .k-preis .vk{font-size:18px;font-weight:700}
@@ -479,3 +479,43 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
 #bdlg.teil p span{color:#777}
 #bdlg.teil img{padding:24px}
 @media(max-width:700px){#dlg td.mit-teil{grid-column:1/-1;padding-left:62px;min-height:54px}.t-bild{top:2px;transform:none}}
+
+/* Serie: Schritte + Farbauswahl */
+.schritte{list-style:none;display:flex;gap:0;margin:0 0 18px;padding:0;flex-wrap:wrap}
+.schritte li{display:flex;align-items:center}
+.schritte li+li::before{content:"";width:28px;height:2px;background:var(--border);margin:0 6px}
+.schritte li.ok+li::before{background:var(--primary)}
+.schritte button,.schritte li>span{display:flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border-radius:24px;text-align:left;font-weight:600;font-size:15px}
+.schritte i{font-style:normal;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.schritte small{display:block;font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.1}
+.schritte .ok i{background:var(--primary-soft);color:var(--primary)}
+.schritte .ok button:hover{background:var(--surface-2)}
+.schritte .jetzt>span{background:var(--primary);color:var(--on-primary)}
+.schritte .jetzt i{background:var(--on-primary);color:var(--primary)}
+.schritte .jetzt small{color:var(--on-primary);opacity:.8}
+.schritte .spaeter{color:var(--muted)}
+.schritte .spaeter i{border:1.5px dashed var(--input-border)}
+.s-titel{margin-bottom:4px}
+.s-info{color:var(--muted);margin:0 0 22px}
+.s-frage{font-size:22px;margin:8px 0 14px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.s-frage span{color:var(--muted);font-size:14px;font-weight:500}
+.s-frage.zub{margin-top:34px;padding-top:20px;border-top:1px solid var(--border);font-size:19px}
+.farben{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+.fk2{border:1.5px solid var(--border);border-radius:16px;background:var(--surface);overflow:hidden;display:flex;flex-direction:column}
+.fk2-kopf{display:flex;align-items:center;gap:14px;padding:14px 16px 12px}
+.fk2-muster{width:52px;height:52px;border-radius:12px;flex:none;border:1px solid var(--input-border)}
+.fk2-kopf b{font-size:20px;line-height:1.2}
+.fk2.mit-bild .fk2-kopf{flex-direction:column;align-items:stretch;gap:10px;padding:0 0 12px}
+.fk2.mit-bild .fk2-kopf b{padding:0 16px}
+.fk2-bild{display:block;aspect-ratio:2/1;background:var(--border-2);overflow:hidden;border-bottom:1px solid var(--border)}
+@media(max-width:700px){.fk2.mit-bild .fk2-kopf{flex-direction:row;align-items:center;gap:14px;padding:12px 16px}.fk2.mit-bild .fk2-kopf b{padding:0}.fk2-bild{width:84px;aspect-ratio:1/1;flex:none;border:1px solid var(--border);border-radius:10px}}
+.fw{display:flex;align-items:center;gap:10px;padding:11px 12px 11px 16px;border-top:1px solid var(--border);text-align:left;width:100%}
+.fw:hover{background:var(--primary-soft)}
+.fw svg{width:18px;height:18px;color:var(--primary);flex:none}
+.fw-l{flex:1;min-width:0;display:flex;flex-direction:column}
+.fw-l b{font-size:16px}
+.fw-l>span,.fw-p span{color:var(--muted);font-size:13px}
+.fw-l .nrb{margin:0;font-size:11px;padding:1px 6px}
+.fw-p{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
+.fw-p b{font-size:16px}
+@media(max-width:700px){.farben{grid-template-columns:1fr;gap:12px}.schritte li.spaeter{display:none}.schritte li+li::before{width:12px;margin:0 2px}.schritte button,.schritte li>span{padding:4px 10px 4px 4px;font-size:14px}.schritte i{width:24px;height:24px;font-size:12px}.schritte{flex-wrap:nowrap}.schritte small{display:none}.schritte .jetzt small{display:none}.schritte .jetzt span{white-space:nowrap}.schritte li:not(.jetzt) button span{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schritte button,.schritte li>span{font-size:13.5px;gap:6px;padding:4px 10px 4px 4px}.s-frage{font-size:19px}}

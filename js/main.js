@@ -6,7 +6,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -33,7 +33,7 @@ const nennFormat = f => String(f).replace(/\d+(,\d+)?/g, z => { const n = parseF
 const FAC = [['art', 'Art'], ['h', 'Hersteller'], ['s', 'Serie'], ['farbe', 'Farbe'], ['f', 'Format'], ['st', 'Stärke'],
   ['optik', 'Optik'], ['ob', 'Oberfläche'], ['r', 'Rutschhemmung']];
 FAC.forEach(([k]) => sel[k] = new Set());
-const offen = new Set(['h', 'farbe', 'f']);
+const offen = new Set();   // Filtergruppen beim Öffnen zugeklappt
 let anzahl = SEITE, nrArt = 'Fliese';
 let korb = [];             // [{ id, i, m2 }]
 const opt = { zeit: false, avis: false, frMit: true, frNetto: null, schritt: 0, treibstoff: null,
@@ -214,8 +214,45 @@ function uebersicht() {
   return false;
 }
 
+// Serie gewählt: nächster Schritt ist die Farbe. Varianten (Matt/Reeded, 2 cm, Esagono …) unter der Farbe sammeln.
+const AUSF = /^(matt|matte|glossy|lucido|reeded|rettificato|rett\.?|sfuso|lappato|lapp\.?|naturale|nat\.?|levigato|strutturato|soft|satin|grip|r\d+|esagono|hex|chevron|cross|block|dekor|decoro|\d.*|cm|mm)$/i;
+function farbGruppen(ts) {
+  const g = new Map();
+  for (const t of ts) {
+    const w = t.n.split(' '); let i = w.findIndex(x => AUSF.test(x)); if (i < 0) i = w.length;
+    const farbe = w.slice(0, i).join(' ') || t.s, ausf = w.slice(i).filter(x => !/^rett/i.test(x)).join(' ');
+    if (!g.has(farbe)) g.set(farbe, []);
+    g.get(farbe).push({ t, ausf: ausf.replace(/(\d)x(\d)/g, '$1×$2').replace(/\bCm\b/g, 'cm') });
+  }
+  for (const v of g.values()) v.sort((a, b) => !a.ausf - !b.ausf ? !b.ausf - !a.ausf : 0);
+  return [...g];
+}
+function serieSeite() {
+  if (!(nurSel('h', 's') && sel.h.size === 1 && sel.s.size === 1 && !$('q').value.trim() && ohnePreis())) return false;
+  const h = [...sel.h][0], s = [...sel.s][0], ts = T.filter(t => passt(t));
+  if (!ts.length) return false;
+  const zub = ts.filter(t => t.fm.filter(fmOk).every(x => x.e)), fl = ts.filter(t => !zub.includes(t));
+  const gr = farbGruppen(fl);
+  const fmt = [...new Set(fl.flatMap(t => t.fm.filter(fmOk).filter(x => !x.e).map(x => x.f)))];
+  const zeile = ({ t, ausf }, allein) => { const b = best(t), n = t.fm.filter(fmOk).filter(x => !x.e).length;
+    return `<button class="fw${allein ? ' allein' : ''}" data-id="${esc(t.id)}"><span class="fw-l"><b>${esc(ausf || ([...new Set(t.fm.map(x => x.ob))].join(', ') || 'Standard').replace(/^./, c => c.toUpperCase()))}</b><span>${n === 1 ? esc(b.f + ' cm') : n + ' Formate'}${t.nr.length ? ` · <span class="nrb">${esc(nrText(t))}</span>` : ''}</span></span><span class="fw-p"><b>${n > 1 ? 'ab ' : ''}${eur(b.vk)}</b><span>EK ${eur(b.ek)}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>`; };
+  $('inhalt').innerHTML = `<ol class="schritte">
+    <li class="ok"><button id="z-start"><i>✓</i><span><small>Hersteller</small>${esc(h)}</span></button></li>
+    <li class="ok"><button id="z-serien"><i>✓</i><span><small>Serie</small>${esc(s)}</span></button></li>
+    <li class="jetzt"><span><i>3</i><span><small>Jetzt</small>Farbe wählen</span></span></li>
+    <li class="spaeter"><span><i>4</i><span><small>Danach</small>Format &amp; Menge</span></span></li></ol>
+  <h1 class="s-titel">${esc(s)}</h1>
+  <p class="s-info">${esc(h)} · ${esc(fl[0]?.optik || ts[0].optik)} · ${gr.length} ${gr.length === 1 ? 'Farbe' : 'Farben'} · ${fmt.length} Formate (${esc(fmt.slice(0, 4).join(', '))}${fmt.length > 4 ? ' …' : ''}) · ${abPreis(fl.length ? fl : ts)}</p>
+  <h2 class="s-frage">Welche Farbe? <span>Tippen öffnet Formate und Preise</span></h2>
+  <div class="farben">${gr.map(([farbe, v]) => `${(() => { const mb = v.find(x => x.t.img)?.t; return `<div class="fk2${mb ? ' mit-bild' : ''}"><div class="fk2-kopf">${mb ? `<span class="fk2-bild">${tBild(mb, 'klein')}</span>` : `<span class="fk2-muster" style="${muster(v[0].t)}"></span>`}<b>${esc(farbe)}</b></div>`; })()}${v.map(x => zeile(x, v.length === 1)).join('')}</div>`).join('')}</div>
+  ${zub.length ? `<h2 class="s-frage zub">Zubehör der Serie <span>Sockel, Stufen, Mosaike, Dekore</span></h2><div class="karten">${zub.map(karte).join('')}</div>` : ''}
+  <p class="beispiel">Preisstand: ${esc(K.quellen?.[h] || '')}. Preise brutto je m².</p>`;
+  bilderLaden($('inhalt'));
+  return true;
+}
+
 function liste() {
-  if (uebersicht()) return;
+  if (uebersicht() || serieSeite()) return;
   const r = T.filter(t => passt(t));
   const s = $('sort')?.value || 'name';
   r.sort((a, b) => hRang(a.h) - hRang(b.h) || a.h.localeCompare(b.h) || innen(a, b));
@@ -625,7 +662,7 @@ document.addEventListener('click', async e => {
   if (zid && K) { if (zid === 'alle') alleZeigen = true; else { alleZeigen = false; sel.s.clear(); if (zid === 'z-start') sel.h.clear(); } zeigen(); scrollTo(0, 0); return; }
   const c = e.target.closest('.chip');
   if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
-  const k = e.target.closest('.karte');
+  const k = e.target.closest('.karte,.fw');
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
   if (id === 'klapp') { const zu = offen.size > 0; offen.clear(); if (!zu) FAC.forEach(([x]) => offen.add(x)); document.querySelectorAll('details.f').forEach(d => d.open = !zu); klappText(); return; }

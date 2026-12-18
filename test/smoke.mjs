@@ -34,7 +34,9 @@ if (!process.env.KATALOG) {
   await page.click('.kachel[data-h="Musterhaus"]');
   pruefe(await page.locator('.kachel[data-s]').count() >= 1, 'Hersteller zeigt Serien');
   await page.locator('.kachel[data-s]').first().click();
-  pruefe(await page.locator('.karte').count() >= 1 && await page.locator('#z-serien').count() === 1, 'Serie zeigt Fliesen mit Zurück-Knopf');
+  pruefe((await page.locator('.fk2 .fw').count() + await page.locator('.karte').count()) >= 1 && await page.locator('#z-serien').count() === 1 && await page.locator('.schritte .jetzt').count() === 1, 'Serie zeigt Farbauswahl mit Schritten und Zurück-Knopf');
+  await page.locator('.fw, .karte').first().click(); await page.waitForSelector('#dlg[open]');
+  pruefe(true, 'Farbe öffnet Formate'); await page.evaluate(() => document.getElementById('dlg').close());
   await page.click('#z-start');
 }
 await page.click('#alle');
@@ -45,12 +47,14 @@ pruefe(await page.locator('.leiste span').first().textContent() === (n === 1 ? '
 if (!process.env.KATALOG) {
   await page.fill('#q', 'eiche'); await page.waitForTimeout(50);
   pruefe(await page.locator('.karte').count() === 1, 'Suche "eiche" findet 1 Fliese');
-  await page.fill('#q', ''); await page.click('.chip[data-k="h"][data-v="Musterhaus"]');
+  await page.fill('#q', '');
+  pruefe(await page.locator('details.f[open]').count() === 0 && (await page.textContent('#klapp')) === 'Alle aufklappen', 'Filter beim Öffnen zugeklappt');
+  await page.click('#klapp');
+  pruefe(await page.locator('details.f:not([open])').count() === 0, 'Filter alle aufklappen');
+  await page.click('.chip[data-k="h"][data-v="Musterhaus"]');
   pruefe(await page.locator('.karte').count() === 2, 'Filter Hersteller');
   await page.click('#klapp');
   pruefe(await page.locator('details.f[open]').count() === 0 && (await page.textContent('#klapp')) === 'Alle aufklappen', 'Filter alle zuklappen');
-  await page.click('#klapp');
-  pruefe(await page.locator('details.f:not([open])').count() === 0, 'Filter alle aufklappen');
   await page.click('#reset');
   pruefe(await page.locator('.dk').count() === 0, 'kein 2-cm-Schild');
   await page.fill('#nr', 'w1'); await page.click('#nrf button');
