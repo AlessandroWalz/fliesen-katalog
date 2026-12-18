@@ -5,7 +5,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.3.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -205,7 +205,7 @@ function detail(id) {
   <div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format">${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table>
   <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
-  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p></div></div></div>`;
+  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Code</button><button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p></div></div></div>`;
   $('dlg').dataset.id = id;
   if (!$('dlg').open) $('dlg').showModal();
 }
@@ -441,10 +441,10 @@ async function etikettErstellen(id) {
   const t = T.find(x => x.id === id), msg = $('d-qrmsg');
   if (!t) return;
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
-  const blob = etikett.erstelle([t]);
-  const name = `QR-Etikett ${t.s} ${t.n}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  const blob = etikett.erstelle([t], true);
+  const name = `QR-Code ${t.s} ${t.n}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
   const url = URL.createObjectURL(blob);
-  msg.innerHTML = `<a class="knopf" href="${url}" target="_blank" rel="noopener">Etikett ansehen / drucken</a> <a class="knopf" href="${url}" download="${esc(name)}">PDF speichern</a> <span class="netto">Etikett 63,5 × 38,1 mm (wie Avery L7160), oben links auf dem Blatt.</span>`;
+  msg.innerHTML = `<a class="knopf" href="${url}" target="_blank" rel="noopener">QR-Code ansehen / drucken</a> <a class="knopf" href="${url}" download="${esc(name)}">PDF speichern</a> <span class="netto">QR-Code 3,4 cm, oben links auf dem Blatt. Mit 100 % drucken.</span>`;
 }
 
 async function start() {

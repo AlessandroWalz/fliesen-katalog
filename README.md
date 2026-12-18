@@ -15,7 +15,7 @@ Aufbau wie das Notizbuch: läuft im Browser, offline nutzbar, Microsoft-Anmeldun
   „MW Fliesen-Angebote“ abgelegt. Kunden werden auf dem Gerät gemerkt und beim Tippen vorgeschlagen.
 
 ## QR-Etiketten (ab Version 1.3.0)
-- Jede Fliese hat in der Detailansicht den Knopf „QR-Etikett“: PDF auf A4, Etikett 63,5 × 38,1 mm (wie Avery L7160), oben links.
+- Jede Fliese hat in der Detailansicht den Knopf „QR-Code“: PDF auf A4, nur der Code (3,4 cm, ohne Namen), Raster wie Avery L7160, oben links. Mit Namen: `etikett.erstelle(liste)` ohne zweiten Wert.
 - Der Code enthält `https://alessandrowalz.github.io/fliesen-katalog/#artikel=<id>` (id = Hersteller-Serie-Name, bleibt bei neuen Preislisten gleich).
 - Mit der Handykamera gescannt öffnet die App direkt die Fliese. Ohne Anmeldung (Kunde) kommt nur das Logo mit Hinweis auf die Berater, kein Preis.
 
