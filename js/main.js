@@ -5,7 +5,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.3.2';
+export const VERSION = '1.4.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -205,7 +205,7 @@ function detail(id) {
   <div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format">${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table>
   <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
-  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Code</button><button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p></div></div></div>`;
+  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-kb">Kundenblatt</button><button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p></div></div></div>`;
   $('dlg').dataset.id = id;
   if (!$('dlg').open) $('dlg').showModal();
 }
@@ -347,7 +347,7 @@ function nummernSuche(e) {
   e.preventDefault();
   const v = norm($('nr').value);
   if (!v) return;
-  const t = T.find(x => x.nr.some(n => n.art === nrArt && norm(n.nr) === v));
+  const t = T.find(x => x.nr.some(n => n.art === nrArt && norm(n.nr) === v)) || T.find(x => x.nr.some(n => n.neu && norm(n.nr) === v));
   const wort = nrArt === 'Fliese' ? 'Fliese' : 'Terrassenplatte';
   if (t) { $('nrmsg').textContent = 'Gefunden: ' + t.s + ' ' + t.n; detail(t.id); return; }
   const alt = (K.nummern_ohne_treffer || []).find(n => n.art === nrArt && norm(n.nr) === v);
@@ -389,6 +389,7 @@ function vorbereiten(kat) {
   T = kat.fliesen;
   for (const t of T) t._q = ' ' + such([t.h, t.s, t.n, t.farbe, t.optik, t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese', ...t.nr.map(n => n.nr),
     ...t.fm.flatMap(x => [x.code, x.f, nennFormat(x.f), x.st + 'mm', x.ob, x.r, artFm(x), x.typ])].join(' ')) + ' ';
+  nummernAnwenden();
 }
 function status(text, warn = false) { const s = $('status'); s.textContent = text; s.classList.toggle('warn', warn); }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
@@ -407,6 +408,7 @@ async function abgleich(laut = false) {
       await db.setze('katalog', kat); await db.setze('katalogEtag', r.etag);
       vorbereiten(kat); zeigen(); toast('Katalog aktualisiert'); linkOeffnen();
     } else if (laut) toast('Katalog ist aktuell');
+    try { await nummernLaden(); } catch { /* nummern.json optional */ }
     for (const teil of ['kopf', 'fuss']) {
       const e = (await db.hole(teil + 'Etag')) || '';
       const b = await od.holeAusApp(teil + '.jpg', e);
@@ -447,14 +449,56 @@ function kundenseite() {
   status('');
 }
 window.addEventListener('hashchange', async () => { linkMerken(); if (K) linkOeffnen(); else if (!(await od.konto())) kundenseite(); });
-async function etikettErstellen(id) {
+// ---------- Eigene Nummern (neue Fliesen ohne Ausstellungs-Nummer bekommen eine Zahl ab 1001) ----------
+let nummern = {};           // id -> Nummer, Datei nummern.json im OneDrive-Ordner App
+const ERSTE_NR = 1001;
+function nummernAnwenden() {
+  for (const t of T) {
+    const n = nummern[t.id];
+    if (n && !t.nr.some(x => x.nr === n)) { t.nr.push({ nr: n, art: t.art === 'Terrasse' ? 'Terrasse' : 'Fliese', neu: true }); t._q += such(n) + ' '; }
+  }
+}
+async function nummernLaden(immer = false) {
+  const r = await od.holeAusApp('nummern.json', immer ? '' : ((await db.hole('nummernEtag')) || ''));
+  if (r.fehlt) return '';
+  if (r.neu) { nummern = JSON.parse(await r.blob.text()).nummern || {}; await db.setze('nummern', nummern); await db.setze('nummernEtag', r.etag); nummernAnwenden(); }
+  return r.etag;
+}
+// Nummer für die Fliese: bestehende Ausstellungs-Nummer, sonst neue Zahl vergeben und in OneDrive speichern
+async function nummerFuer(t) {
+  if (t.nr.length) return t.nr[0].nr;
+  if (!(await od.konto())) throw new Error('Für eine neue Nummer bitte anmelden.');
+  for (let versuch = 0; versuch < 3; versuch++) {
+    const etag = await nummernLaden(true);
+    if (nummern[t.id]) return nummern[t.id];
+    const max = Math.max(ERSTE_NR - 1, ...Object.values(nummern).map(Number).filter(n => n > 0));
+    const neu = { ...nummern, [t.id]: String(max + 1) };
+    try {
+      const e = await od.speichereInApp('nummern.json', JSON.stringify({ hinweis: 'Von der App vergebene Nummern (id der Fliese -> Nummer). Nicht von Hand ändern.', nummern: neu }, null, 1), etag);
+      nummern = neu; await db.setze('nummern', nummern); await db.setze('nummernEtag', e); nummernAnwenden();
+      toast('Neue Nummer ' + nummern[t.id] + ' vergeben');
+      return nummern[t.id];
+    } catch (e) {
+      if (e.status === 412 || e.status === 409) continue;   // gleichzeitig vergeben: neu lesen und nochmal
+      if (e.status === 403 || e.status === 401) throw new Error('Neue Nummern kann nur vergeben, wer im Ordner App schreiben darf (Alessandro).');
+      throw e;
+    }
+  }
+  throw new Error('Nummer konnte nicht vergeben werden, bitte nochmal versuchen.');
+}
+async function etikettErstellen(id, art) {
   const t = T.find(x => x.id === id), msg = $('d-qrmsg');
   if (!t) return;
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
-  const blob = etikett.erstelle([t], true);
-  const name = `QR-Code ${t.s} ${t.n}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  let nr;
+  const hatteNr = t.nr.length > 0;
+  try { msg.textContent = hatteNr ? '' : 'Neue Nummer wird vergeben …'; nr = await nummerFuer(t); }
+  catch (e) { msg.textContent = e.message; return; }
+  if (!hatteNr) detail(id);  // neue Nummer gleich oben anzeigen
+  const blob = art === 'kb' ? await etikett.kundenblatt(t, nr) : etikett.dymo([{ t, nr }]);
+  const name = (art === 'kb' ? 'Kundenblatt Nr. ' : 'QR-Etikett Nr. ') + nr.replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf';
   const url = URL.createObjectURL(blob);
-  msg.innerHTML = `<a class="knopf" href="${url}" target="_blank" rel="noopener">QR-Code ansehen / drucken</a> <a class="knopf" href="${url}" download="${esc(name)}">PDF speichern</a> <span class="netto">QR-Code 3,4 cm, oben links auf dem Blatt. Mit 100 % drucken.</span>`;
+  $('d-qrmsg').innerHTML = `<a class="knopf" href="${url}" target="_blank" rel="noopener">${art === 'kb' ? 'Kundenblatt' : 'Etikett'} ansehen / drucken</a> <a class="knopf" href="${url}" download="${esc(name)}">PDF speichern</a> <span class="netto">${art === 'kb' ? 'A4, ohne Hersteller, Namen und Preise.' : 'DYMO 25 × 25 mm (S0929120). Im Druckdialog den DYMO und die Etikettgröße 25 × 25 mm wählen, Skalierung 100 %.'} Nummer ${esc(nr)}.</span>`;
 }
 
 async function start() {
@@ -468,6 +512,7 @@ async function start() {
   const kt = await od.konto();
   if (kt && !kunde.berater) kunde.berater = (kt.name || '').split('||')[0].trim();  // „Alessandro Walz || Marmor-Walz GmbH“ → Name
   bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
+  nummern = (await db.hole('nummern')) || {};
   const kat = await db.hole('katalog');
   if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; linkOeffnen(); }
   else if (!kt && sessionStorage.getItem(LINK)) kundenseite();
@@ -554,7 +599,8 @@ $('dlg').addEventListener('click', e => {
     a.textContent = '✓ ' + neu.toLocaleString('de-DE') + ' ' + ein(fm); a.classList.add('drin'); inp.value = '';
     angebotsNr = ''; korbSpeichern();
   }
-  if (e.target.closest('#d-qr')) etikettErstellen($('dlg').dataset.id);
+  if (e.target.closest('#d-qr')) etikettErstellen($('dlg').dataset.id, 'qr');
+  if (e.target.closest('#d-kb')) etikettErstellen($('dlg').dataset.id, 'kb');
   if (e.target.closest('#d-fr')) { $('dlg').close(); opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
 });
 $('fdlg').addEventListener('click', e => {

@@ -145,3 +145,12 @@ export async function angebotSpeichern(dateiname, blob) {
   const it = await graph(p, { methode: 'PUT', body: blob, kopf: { 'Content-Type': 'application/pdf' } });
   return it?.webUrl || '';
 }
+
+// Kleine Datei im App-Ordner speichern (z. B. nummern.json). etag: nur überschreiben, wenn unverändert ('' = Datei darf noch nicht existieren).
+export async function speichereInApp(name, text, etag) {
+  const basis = await appOrdner();
+  const kopf = { 'Content-Type': 'application/json' };
+  if (etag) kopf['If-Match'] = etag; else if (etag === '') kopf['If-None-Match'] = '*';
+  const it = await graph(`${basis}:/${encodeURIComponent(name)}:/content`, { methode: 'PUT', body: text, kopf });
+  return it?.eTag || '';
+}

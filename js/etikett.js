@@ -11,8 +11,8 @@ export const ausAdresse = hash => (String(hash || '').match(/^#artikel=([a-z0-9-
 export const BREITE = 63.5, HOEHE = 38.1;
 
 // QR als Vektor-Rechtecke zeichnen (scharf beim Druck)
-function qrZeichnen(doc, text, x, y, groesse) {
-  const q = qrcode(0, 'M'); q.addData(text); q.make();
+function qrZeichnen(doc, text, x, y, groesse, ecl = 'M') {
+  const q = qrcode(0, ecl); q.addData(text); q.make();
   const n = q.getModuleCount(), rand = 2, m = groesse / (n + 2 * rand);
   doc.setFillColor(255, 255, 255); doc.rect(x, y, groesse, groesse, 'F');
   doc.setFillColor(0, 0, 0);
@@ -59,5 +59,73 @@ export function erstelle(liste, nurCode = false) {
     if (i && !p) doc.addPage();
     etikett(doc, t, rx + (p % sp) * (BREITE + lx), ry + Math.floor(p / sp) * HOEHE, nurCode);
   });
+  return doc.output('blob');
+}
+
+// DYMO LabelWriter 25 × 25 mm (S0929120): je Etikett eine Seite, QR über das ganze Etikett, Nummer mittig (hohe Fehlerkorrektur)
+export const DYMO = 25;
+export function dymo(liste) {   // liste: [{ t, nr }]
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: [DYMO, DYMO], compress: true });
+  liste.forEach(({ t, nr }, i) => {
+    if (i) doc.addPage([DYMO, DYMO]);
+    const q = 23, x = (DYMO - q) / 2;
+    qrZeichnen(doc, link(t.id), x, x, q, 'H');
+    if (!nr) return;
+    doc.setFont('helvetica', 'bold');
+    let pt = 12.5; doc.setFontSize(pt);
+    const maxB = q * 0.42;
+    while (doc.getTextWidth(nr) > maxB && pt > 6) doc.setFontSize(--pt);
+    const b = doc.getTextWidth(nr) + 1.6, h = pt * 0.3528 * 0.72 + 1.8;
+    doc.setFillColor(255, 255, 255); doc.rect((DYMO - b) / 2, (DYMO - h) / 2, b, h, 'F');
+    doc.setTextColor(0); doc.text(nr, DYMO / 2, DYMO / 2, { align: 'center', baseline: 'middle' });
+  });
+  return doc.output('blob');
+}
+
+// Kundenblatt: nur unsere Nummer, Farbe, Optik und lieferbare Formate. Ohne Hersteller, ohne Originalnamen, ohne Preise
+// (Preise schreibt der Berater bei Bedarf von Hand in die leere Spalte).
+async function logoPng() {
+  const svg = await (await fetch('icons/logo-walz.svg')).text();
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  await img.decode();
+  const c = document.createElement('canvas'); c.width = 851 * 1.5; c.height = 248 * 1.5;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+export async function kundenblatt(t, nr) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  const L = 20, R = 190;
+  const txt = (s, x, y, size = 10, fett = false, farbe = 30, o = {}) => { doc.setFont('helvetica', fett ? 'bold' : 'normal'); doc.setFontSize(size); doc.setTextColor(farbe); doc.text(String(s), x, y, o); };
+  try { doc.addImage(await logoPng(), 'PNG', L, 16, 48, 14); } catch { txt('MARMOR WALZ', L, 25, 16, true); }
+  txt('Marmor Walz · Hornbachstraße 3 · 76879 Bornheim', R, 20, 8.5, false, 90, { align: 'right' });
+  txt(new Date().toLocaleDateString('de-DE'), R, 25, 8.5, false, 90, { align: 'right' });
+  doc.setDrawColor(200); doc.setLineWidth(0.3); doc.line(L, 36, R, 36);
+  txt((t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese') + ' Nr. ' + nr, L, 52, 22, true, 20);
+  txt([t.farbe && 'Farbe ' + t.farbe, t.optik].filter(Boolean).join(' · '), L, 60, 11, false, 90);
+  const sp = [L + 3, L + 50, L + 75, L + 115, R - 3];
+  let y = 74;
+  ['FORMAT (CM)', 'STÄRKE', 'OBERFLÄCHE', 'RUTSCHHEMMUNG'].forEach((k, i) => txt(k, sp[i], y, 8, true, 90));
+  txt('PREIS', sp[4], y, 8, true, 90, { align: 'right' });
+  y += 3; doc.line(L, y, R, y);
+  for (const f of t.fm) {
+    if (y > 250) { doc.addPage(); y = 25; }
+    y += 7.5;
+    txt((f.typ ? f.typ + ' ' : '') + f.f, sp[0], y, 10.5);
+    txt(f.st ? String(f.st).replace('.', ',') + ' mm' : '–', sp[1], y, 10.5);
+    txt(f.ob || '–', sp[2], y, 10.5);
+    txt(f.r || '–', sp[3], y, 10.5);
+    doc.setDrawColor(150); doc.line(R - 35, y + 1, R - 3, y + 1);   // Linie für den Preis von Hand
+    y += 3; doc.setDrawColor(220); doc.line(L, y, R, y);
+  }
+  y += 12;
+  doc.setLineDashPattern([1, 1], 0); doc.setDrawColor(170); doc.rect(L, y, R - L, 28); doc.setLineDashPattern([], 0);
+  txt('Notiz Ihres Beraters', L + 3, y + 5, 8.5, false, 150);
+  y += 42;
+  doc.setDrawColor(200); doc.line(L, y, R, y);
+  txt(`Bitte nennen Sie uns bei Rückfragen einfach die Nummer ${nr}.`, L, y + 7, 10.5);
+  txt('Unsere Berater stehen Ihnen gerne zur Verfügung.', L, y + 13, 10.5);
   return doc.output('blob');
 }

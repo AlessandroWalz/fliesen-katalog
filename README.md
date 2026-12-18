@@ -14,10 +14,13 @@ Aufbau wie das Notizbuch: läuft im Browser, offline nutzbar, Microsoft-Anmeldun
   Angebots-PDF auf dem Firmenpapier (wie Kaminofen-App). Das PDF wird gespeichert/geteilt und in OneDrive unter
   „MW Fliesen-Angebote“ abgelegt. Kunden werden auf dem Gerät gemerkt und beim Tippen vorgeschlagen.
 
-## QR-Etiketten (ab Version 1.3.0)
-- Jede Fliese hat in der Detailansicht den Knopf „QR-Code“: PDF auf A4, nur der Code (3,4 cm, ohne Namen), Raster wie Avery L7160, oben links. Mit Namen: `etikett.erstelle(liste)` ohne zweiten Wert.
+## QR-Etiketten und Kundenblatt (ab Version 1.4.0)
+- Knopf „QR-Etikett“: PDF für DYMO LabelWriter, Etikett 25 × 25 mm (S0929120). QR 23 mm mit hoher Fehlerkorrektur, unsere Nummer mittig im Code.
 - Der Code enthält `https://alessandrowalz.github.io/fliesen-katalog/#artikel=<id>` (id = Hersteller-Serie-Name, bleibt bei neuen Preislisten gleich).
-- Mit der Handykamera gescannt öffnet die App direkt die Fliese. Ohne Anmeldung (Kunde) kommt nur das Logo mit Hinweis auf die Berater, kein Preis.
+  Mit der Handykamera gescannt öffnet die App direkt die Fliese. Ohne Anmeldung (Kunde) kommt nur das Logo mit Hinweis auf die Berater.
+- Nummer: bestehende Ausstellungs-Nummer (W…, S…, 11 F, Terrasse 1–155). Fliesen ohne Nummer bekommen beim ersten Druck eine Zahl ab 1001,
+  gespeichert in OneDrive „MW Fliesen-Katalog/App/nummern.json“ (nur wer dort schreiben darf), die Nummernsuche findet sie.
+- Knopf „Kundenblatt“: A4 mit Logo, Nummer, Farbe, Optik und Formaten, ohne Hersteller, Originalnamen und Preise (Preisspalte zum Ausfüllen von Hand).
 
 ## Design NEO (ab Version 1.1.0)
 - Farben **nur** über die Variablen oben in `app.css` (Werte aus walz-erp `static/css/walz.css`), nie fest im Code.
