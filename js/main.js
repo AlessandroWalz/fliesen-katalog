@@ -8,7 +8,7 @@ import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 import * as sprache from './sprachfenster.js';
 
-export const VERSION = '1.10.1';
+export const VERSION = '1.10.2';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
