@@ -5,7 +5,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.5.3';
+export const VERSION = '1.6.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -103,9 +103,9 @@ async function bildUrl(pfad, v) {
   let blob = await db.hole(dk);
   if (!blob) {
     if (!(await od.konto())) return null;
-    const r = await od.holeAusApp('bilder/' + pfad + '.jpg', '');
-    if (!r.neu) return null;
-    blob = r.blob; await db.setze(dk, blob);
+    blob = await od.holeBild('bilder/' + pfad + '.jpg');
+    if (!blob) return null;
+    if (!pfad.startsWith('gross/')) await db.setze(dk, blob);  // Vollbilder nicht dauerhaft speichern (Platz)
   }
   return (bildUrls[key] = URL.createObjectURL(blob));
 }

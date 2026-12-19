@@ -140,6 +140,20 @@ export async function holeAusApp(name, altEtag) {
   return { neu: true, etag: meta.eTag, geaendert: meta.lastModifiedDateTime, blob: await r.blob() };
 }
 
+// Bild aus dem App-Ordner (bilder/...): direkt der Inhalt, ohne vorherige Abfrage (die Version steht im Katalog).
+// Höchstens 6 gleichzeitig, damit OneDrive bei langen Listen nicht bremst.
+let bildLaeuft = 0; const bildWarte = [];
+export async function holeBild(name) {
+  if (bildLaeuft >= 6) await new Promise(r => bildWarte.push(r));
+  bildLaeuft++;
+  try {
+    const basis = await appOrdner();
+    const pf = name.split('/').map(encodeURIComponent).join('/');
+    const r = await graph(`${basis}:/${pf}:/content`, { roh: true, ok404: true });
+    return r ? await r.blob() : null;
+  } finally { bildLaeuft--; bildWarte.shift()?.(); }
+}
+
 // Angebots-PDF im eigenen OneDrive ablegen, liefert den Web-Link
 export async function angebotSpeichern(dateiname, blob) {
   const p = `/me/drive/root:/${encodeURIComponent(ANGEBOTE)}/${encodeURIComponent(dateiname)}:/content`;
