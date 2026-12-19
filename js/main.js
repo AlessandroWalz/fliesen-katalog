@@ -8,7 +8,7 @@ import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 import * as sprache from './sprachfenster.js';
 
-export const VERSION = '1.10.2';
+export const VERSION = '1.11.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -264,8 +264,8 @@ function serieSeite() {
   const zub = ts.filter(t => t.fm.filter(fmOk).every(x => x.e)), fl = ts.filter(t => !zub.includes(t));
   const gr = farbGruppen(fl);
   const fmt = [...new Set(fl.flatMap(t => t.fm.filter(fmOk).filter(x => !x.e).map(x => x.f)))];
-  const zeile = ({ t, ausf }, allein) => { const b = best(t), n = t.fm.filter(fmOk).filter(x => !x.e).length;
-    return `<button class="fw${allein ? ' allein' : ''}" data-id="${esc(t.id)}"><span class="fw-l"><b>${esc(ausf || ([...new Set(t.fm.map(x => x.ob))].join(', ') || 'Standard').replace(/^./, c => c.toUpperCase()))}</b><span>${n === 1 ? esc(b.f + ' cm') : n + ' Formate'}${t.nr.length ? ` · <span class="nrb">${esc(nrText(t))}</span>` : ''}${vlMarke(t)}</span></span><span class="fw-p"><b>${n > 1 ? 'ab ' : ''}${eur(b.vk)}</b><span class="ek">EK ${eur(b.ek)}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>`; };
+  const zeile = ({ t, ausf }, allein) => { const b = best(t), n = t.fm.filter(fmOk).filter(x => !x.e).length, innen = t.fm.filter(x => !x.e && x.st < 18), aussen = t.fm.filter(x => !x.e && x.st >= 18);
+    return `<button class="fw${allein ? ' allein' : ''}" data-id="${esc(t.id)}"><span class="fw-l"><b>${esc(ausf || ([...new Set((innen.length ? innen : t.fm).map(x => x.ob))].join(', ') || 'Standard').replace(/^./, c => c.toUpperCase()))}</b><span>${n === 1 ? esc(b.f + ' cm') : n + ' Formate'}${aussen.length && innen.length ? ` · <span class="aussen">auch für außen ${esc([...new Set(aussen.map(x => x.st / 10))].sort((p, q) => p - q).join(' und '))} cm</span>` : ''}${t.nr.length ? ` · <span class="nrb">${esc(nrText(t))}</span>` : ''}${vlMarke(t)}</span></span><span class="fw-p"><b>${n > 1 ? 'ab ' : ''}${eur(b.vk)}</b><span class="ek">EK ${eur(b.ek)}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>`; };
   $('inhalt').innerHTML = `<ol class="schritte">
     <li class="ok"><button id="z-start"><i>✓</i><span><small>Hersteller</small>${esc(h)}</span></button></li>
     <li class="ok"><button id="z-serien"><i>✓</i><span><small>Serie</small>${esc(s)}</span></button></li>
@@ -342,7 +342,9 @@ function flaechen(t) {
   const r = t.fm.map((x, j) => [x, j, '']).filter(([x]) => !x.e);
   const terr = t.art === 'Terrasse' || t.nr.some(n => n.art === 'Terrasse');
   const aussen = r.filter(([x]) => x.st >= 18), innen = r.filter(([x]) => x.st < 18);
-  if (!terr || !aussen.length || !innen.length) return r;
+  if (!aussen.length || !innen.length) return r;
+  const cm = [...new Set(aussen.map(([x]) => x.st / 10))].sort((a, b) => a - b).join(' und ');
+  if (!terr) { aussen[0][2] = 'Auch für außen: Terrassenplatten ' + cm + ' cm'; return [...innen, ...aussen]; }
   aussen[0][2] = 'Terrassenplatten (' + [...new Set(aussen.map(([x]) => x.st / 10))].sort((a, b) => a - b).join(' und ') + ' cm)';
   innen[0][2] = 'Auch als Innenfliese (' + [...new Set(innen.map(([x]) => mm(x.st)))].join(', ') + ')';
   return [...aussen, ...innen];
@@ -640,10 +642,21 @@ function vorbereiten(kat) {
   document.body.classList.remove('kunde');
   K = kat;
   T = kat.fliesen;
+  ALT = new Map(T.flatMap(t => (t.alt || []).map(a => [a.id, { t, ab: a.ab }])));
   for (const t of T) { t._kz = [...new Set([...(t.kz || []), ...(t.h === 'Mirage' ? kuerzel(t) : [])])]; t._kz.forEach(k => /\d/.test(k) && KZ_VOR.add(k.slice(0, 2).toLowerCase())); }
   for (const t of T) t._q = ' ' + such([t.h, t.s, t.n, t.farbe, t.optik, t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese', ...t.nr.map(n => n.nr), ...t._kz,
     ...t.fm.flatMap(x => [x.code, x.f, nennFormat(x.f), x.st + 'mm', x.ob, x.r, artFm(x), x.typ])].join(' ')) + ' ';
   nummernAnwenden();
+  altUmstellen();
+}
+// Zusammengelegte Fliesen (z. B. Ariostea-Outdoor jetzt unter der Serie): alte ids auf die neue Fliese umstellen
+let ALT = new Map();          // alte id -> { t, ab }  (ab = Index des ersten übernommenen Formats)
+const neuId = id => ALT.get(id)?.t.id || id;
+function altUmstellen() {
+  let geaendert = false;
+  for (const k of korb) { const a = ALT.get(k.id); if (a) { k.id = a.t.id; k.i += a.ab; geaendert = true; } }
+  if (geaendert) korbSpeichern();
+  if (zuletzt.some(id => ALT.has(id))) { zuletzt = [...new Set(zuletzt.map(neuId))]; localStorage.setItem('zuletzt', JSON.stringify(zuletzt)); }
 }
 function status(text, warn = false) { const s = $('status'); s.textContent = text; s.classList.toggle('warn', warn); }
 function toast(t) { const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.append(d); setTimeout(() => d.remove(), 3500); }
@@ -693,9 +706,10 @@ function linkMerken() {
   history.replaceState(null, '', location.pathname + location.search);
 }
 function linkOeffnen() {
-  const id = sessionStorage.getItem(LINK);
+  let id = sessionStorage.getItem(LINK);
   if (!id || !K) return;
   sessionStorage.removeItem(LINK);
+  id = neuId(id);
   if (T.some(x => x.id === id)) detail(id); else toast('Diese Fliese ist nicht (mehr) im Katalog.');
 }
 // Wer ohne Firmenkonto scannt (Kunde), sieht nur Logo und Hinweis auf die Berater
@@ -710,7 +724,7 @@ let nummern = {};           // id -> Nummer, Datei nummern.json im OneDrive-Ordn
 const ERSTE_NR = 1001;
 function nummernAnwenden() {
   for (const t of T) {
-    const n = nummern[t.id];
+    const n = nummern[t.id] || (t.alt || []).map(a => nummern[a.id]).find(Boolean);
     if (n && !t.nr.some(x => x.nr === n)) { t.nr.push({ nr: n, art: t.art === 'Terrasse' ? 'Terrasse' : 'Fliese', neu: true }); t._q += such(n) + ' '; }
   }
 }

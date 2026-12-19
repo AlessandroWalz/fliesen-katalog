@@ -516,6 +516,7 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
 .fw-l b{font-size:16px}
 .fw-l>span,.fw-p span{color:var(--muted);font-size:13px}
 .fw-l .nrb{margin:0;font-size:11px;padding:1px 6px}
+.fw-l .aussen{color:var(--primary);font-weight:600;white-space:nowrap}
 .fw-p{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
 .fw-p b{font-size:16px}
 @media(max-width:700px){.farben{grid-template-columns:1fr;gap:12px}.schritte li.spaeter{display:none}.schritte li+li::before{width:12px;margin:0 2px}.schritte button,.schritte li>span{padding:4px 10px 4px 4px;font-size:14px}.schritte i{width:24px;height:24px;font-size:12px}.schritte{flex-wrap:nowrap}.schritte small{display:none}.schritte .jetzt small{display:none}.schritte .jetzt span{white-space:nowrap}.schritte li:not(.jetzt) button span{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schritte button,.schritte li>span{font-size:13.5px;gap:6px;padding:4px 10px 4px 4px}.s-frage{font-size:19px}}

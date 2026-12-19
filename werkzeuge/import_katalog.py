@@ -28,6 +28,7 @@ from einordnen import farbe, optik, oberflaeche_de, rutsch, stueck_typ
 
 KOND: dict = {}  # Konditionen und Frachtpreise aus <roh>/konditionen.json (vertraulich, nicht im Repo)
 import nummern as nummern_mod
+import outdoor_zuordnen
 
 MWST = 1.19
 LISTE_IST_NETTO = {"Ariostea": True, "Gazzini": True, "Keope": True, "Mirage": True}
@@ -288,6 +289,7 @@ def main(roh: Path, ziel: Path):
             zeilen += json.loads(p.read_text())
     fliesen = gruppieren(zeilen)
     bericht = nummern_mod.zuordnen(fliesen, roh / "nummern")
+    fliesen, _, _ = outdoor_zuordnen.zuordnen(fliesen)   # Ariostea 2 cm unter ihre Serie
     katalog = dict(version=1, stand=date.today().isoformat(), quellen={
         "Ariostea": "LISTINO DE dal 1.6.2026, Konditionen 21.05.2026",
         "Gazzini": "LISTINO 2026 NEU 24.08.2026, Nettoliste DE-AT 24.08.2026",
