@@ -71,7 +71,14 @@ if (!process.env.KATALOG) {
   await page.keyboard.press('Escape');
   await page.click('.seg button[data-art="Terrasse"]'); await page.fill('#nr', '7'); await page.click('#nrf button');
   await page.fill('#dlg .mq[data-i="0"]', '20'); await page.click('#dlg .inkorb[data-i="0"]');
-  await page.click('#d-fr');
+  pruefe(await page.locator('#d-korb').isVisible() && (await page.textContent('#d-korb-n')) === '2', 'Warenkorb-Knopf mit Zahl in der Fliesen-Ansicht');
+  await page.click('#d-korb');
+  pruefe(await page.locator('#fdlg[open]').count() === 1 && await page.locator('#dlg[open]').count() === 0, 'Warenkorb-Knopf öffnet den Warenkorb');
+  await page.setViewportSize({ width: 1300, height: 500 });
+  const sc = await page.evaluate(() => { const b = document.querySelector('#fdlg .d-body'); b.scrollTop = 300; return b.scrollTop; });
+  await page.click('#o-zeit'); await page.click('#o-zeit'); await page.waitForTimeout(100);
+  pruefe(sc > 0 && await page.evaluate(() => document.querySelector('#fdlg .d-body').scrollTop) === sc, 'Antippen im Warenkorb springt nicht nach oben');
+  await page.setViewportSize({ width: 1300, height: 900 });
   const t = await page.locator('#fdlg .fsum').first().textContent();
   pruefe(t.includes('Ladestelle Testwerk, Anteil 1.000 von 3.000 kg Sammelladung') && t.includes('10,00 €'), 'Rieder: Ladestelle anteilig (30 € × 1/3)');
   pruefe(t.includes('270,00 €'), 'Sammelladung gesamt 100 + 10 + 10 + 150 = 270 €');

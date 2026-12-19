@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.2';
+export const VERSION = '1.9.3';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -402,7 +402,7 @@ function detail(id) {
   if (!t) return;
   zuletzt = [id, ...zuletzt.filter(x => x !== id)].slice(0, 5); localStorage.setItem('zuletzt', JSON.stringify(zuletzt)); zuletztZeigen();
   const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm.find(x => !x.e) || t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/${t.fm.some(x => !x.e) ? 'm²' : t.fm[0].e}`;
-  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>${vlKurz(t)}
+  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}${korbKnopf()}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>${vlKurz(t)}
   ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'gross')}</button>` : ''}
   <div class="d-formate"><div class="d-tabelle"><div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format"${x.img ? ' class="mit-teil"' : ''}>${x.img ? `<button class="t-bild" data-gross="${esc(t.id)}" data-i="${j}" aria-label="Bild ${esc(x.typ || '')} groß">${bildTag('teil/' + x.img, 1, x.typ || '')}</button>` : ''}${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table></div>${t.img ? `<figure class="d-bild"><button data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'hoch')}</button><figcaption>Originalbild ${esc(t.h)} · antippen für Vollbild</figcaption></figure>` : ''}</div>
@@ -453,11 +453,18 @@ function lieferBlock(r) {
   ${tarif() === fracht.LIEFER_TARIF ? '<p class="m warn">Platzhalter-Tarif: bitte unter Einstellungen die echten Lieferpreise eintragen.</p>' : ''}`}
   <div class="tot"><span>Lieferung netto</span><span>${eur(lf?.betrag || 0)}</span></div>`}</div>`;
 }
-async function korbSpeichern() { $('fr-n').textContent = korb.length || ''; await db.setze('korb', { korb, opt, kunde }); }
+// Warenkorb-Knopf in der Fliesen-Ansicht (neben dem X), erscheint, sobald etwas im Warenkorb liegt
+const korbKnopf = () => `<button class="d-korb" id="d-korb" ${korb.length ? '' : 'hidden'} aria-label="Zum Warenkorb"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6.4"/></svg><span id="d-korb-n">${korb.length}</span></button>`;
+function korbKnopfAkt() { const b = $('d-korb'); if (!b) return; b.hidden = !korb.length; $('d-korb-n').textContent = korb.length; b.classList.remove('neu'); void b.offsetWidth; b.classList.add('neu'); }
+async function korbSpeichern() { $('fr-n').textContent = korb.length || ''; korbKnopfAkt(); await db.setze('korb', { korb, opt, kunde }); }
 
 const zelle = (wert, unter, l, kl) => `<td class="${kl}" data-l="${l}"><span class="w">${wert}</span><span class="u">${unter || '&nbsp;'}</span></td>`;
+let korbStufe = -1;  // Schritt der letzten Anzeige: bleibt er gleich, bleibt auch die Scrollposition
 function korbZeigen() {
   if (!$('fdlg').open) return;
+  const alt = $('fdlg').querySelector('.d-body'), gleich = korbStufe === opt.schritt;
+  const pos = gleich ? [$('fdlg').scrollTop, alt ? alt.scrollTop : 0] : [0, 0];
+  korbStufe = opt.schritt;
   const r = rechnen(), s = opt.schritt;
   const kopf = `<h2>Angebot erstellen</h2><div class="steps">${STEPS.map((n, i) => `<button data-step="${i}" class="${i === s ? 'an' : ''}" ${i > 0 && !korb.length ? 'disabled' : ''}>${i + 1}. ${n}</button>`).join('')}</div>`;
   let inhalt = '';
@@ -480,6 +487,7 @@ function korbZeigen() {
     inhalt = `<div class="papier">${vorschau(r)}</div><div class="d-fuss"><button class="knopf an" id="pdf">PDF erstellen</button><button class="knopf" data-step="1">Zurück</button></div><p class="netto" id="pdfmsg" style="margin:8px 0 0"></p>`;
   }
   $('fdlg').innerHTML = `<div class="d-wrap">${zu('fzu')}<div class="d-body">${kopf}${inhalt}</div></div>`;
+  $('fdlg').scrollTop = pos[0]; $('fdlg').querySelector('.d-body').scrollTop = pos[1];  // nicht nach oben springen
 }
 
 let angebotsNr = '';
@@ -821,7 +829,7 @@ $('dlg').addEventListener('click', e => {
   if (e.target.closest('#d-wieder')) { const id = $('dlg').dataset.id; vlAktion(() => vl.wiederAufnehmen(id), id).then(() => zeigen()); }
   const va = e.target.closest('[data-vl]');
   if (va) { const id = $('dlg').dataset.id; vlAktion(() => va.dataset.vl === 'zurueck' ? vl.zurueck(va.dataset.vlid) : vl.verlaengern(va.dataset.vlid), id); }
-  if (e.target.closest('#d-fr')) { $('dlg').close(); opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
+  if (e.target.closest('#d-fr,#d-korb')) { $('dlg').close(); opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
 });
 $('dlg').addEventListener('submit', async e => {
   if (e.target.id === 'raus-form') { e.preventDefault(); const id = $('dlg').dataset.id; await vlAktion(() => vl.rausNehmen(id, e.target.grund.value.trim()), id); zeigen(); return; }
