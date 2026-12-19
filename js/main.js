@@ -676,7 +676,7 @@ document.addEventListener('click', async e => {
   const k = e.target.closest('.karte,.fw');
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
-  if (id === 'klapp') { const zu = offen.size > 0; offen.clear(); if (!zu) FAC.forEach(([x]) => offen.add(x)); document.querySelectorAll('details.f').forEach(d => d.open = !zu); klappText(); return; }
+  if (id === 'klapp') { offen.clear(); document.querySelectorAll('#side details').forEach(d => d.open = false); klappText(); return; }
   if (id === 'reset' || id === 'reset2') { alleZeigen = false; offen.clear(); document.querySelectorAll('#side details').forEach(d => d.open = false); FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
   else if (id === 'ohnef') { FAC.forEach(([x]) => sel[x].clear()); $('pmin').value = $('pmax').value = ''; zeigen(); }
   else if (id === 'mehr') { anzahl += SEITE; liste(); }
@@ -704,8 +704,9 @@ document.addEventListener('click', async e => {
   if (th) { const v = th.dataset.themeW; v === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', v); v === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', v); document.querySelectorAll('[data-theme-w]').forEach(b => b.classList.toggle('an', b === th)); }
 });
 function navAktiv(id) { document.querySelectorAll('.ln').forEach(b => b.classList.toggle('an', b.id === id)); }
-document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.f')) { d.open ? offen.add(d.dataset.k) : offen.delete(d.dataset.k); klappText(); } }, true);
-function klappText() { const b = $('klapp'); if (b) b.textContent = offen.size ? 'Alle zuklappen' : 'Alle aufklappen'; }
+document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.f')) { d.open ? offen.add(d.dataset.k) : offen.delete(d.dataset.k); } if (d.closest?.('#side')) klappText(); }, true);
+// „Alle zuklappen“ nur zeigen, wenn eine Filtergruppe offen ist
+function klappText() { const b = $('klapp'); if (b) b.hidden = !document.querySelector('#side details[open]'); }
 klappText();
 document.addEventListener('change', async e => {
   if (e.target.id === 'sort') { anzahl = SEITE; liste(); }

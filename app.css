@@ -543,3 +543,4 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .side-fuss .status{border:0;background:none;color:var(--muted);padding:4px 8px;font-size:12px;text-align:left;width:auto}
 .side-fuss .status.warn{color:var(--warning)}
 .nr-in input::placeholder{text-transform:none;font-weight:500}
+.sk-kn{display:flex;gap:2px}

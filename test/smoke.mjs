@@ -54,6 +54,10 @@ if (!process.env.KATALOG) {
   pruefe(await page.locator('.karte').count() === 2, 'Filter Hersteller');
   pruefe((await page.textContent('details.f[data-k="h"] summary .n')) === 'Musterhaus' && await page.locator('#reset').isVisible(), 'gewählter Wert steht in der Filterzeile');
   pruefe(await page.locator('#facets2 details.f[data-k="r"]').count() === 1, 'Rutschhemmung unter Weitere Filter');
+  await page.click('details.f[data-k="farbe"] summary'); await page.click('#mehrf > summary');
+  pruefe(await page.locator('#klapp').isVisible(), 'Alle zuklappen sichtbar, wenn Gruppen offen');
+  await page.click('#klapp'); await page.waitForTimeout(50);
+  pruefe(await page.locator('#side details[open]').count() === 0 && await page.locator('#klapp').isHidden(), 'Alle zuklappen schließt alle Gruppen');
   await page.click('#reset');
   pruefe(await page.locator('#side details[open]').count() === 0, 'Zurücksetzen klappt alle Filter zu');
   pruefe(await page.locator('.dk').count() === 0, 'kein 2-cm-Schild');
