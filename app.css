@@ -544,3 +544,6 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .side-fuss .status.warn{color:var(--warning)}
 .nr-in input::placeholder{text-transform:none;font-weight:500}
 .sk-kn{display:flex;gap:2px}
+.nw{white-space:nowrap}
+/* Handy: Inhalt endet über der unteren Leiste (sonst letzte Kacheln verdeckt, 1.8.1) */
+@media(max-width:820px){html,body{height:auto;min-height:100%}#inhalt{padding-bottom:calc(84px + var(--sb))}}

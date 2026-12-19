@@ -6,7 +6,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.8.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -204,7 +204,7 @@ const nurSel = (...k) => FAC.every(([x]) => k.includes(x) || !sel[x].size);
 const ohnePreis = () => !$('pmin').value && !$('pmax').value;
 // "ab"-Preis: nur m²-Ware vergleichen; Serien nur mit Stückartikeln zeigen den Stückpreis
 const abPreis = ts => { const b = ts.map(best).filter(Boolean), m = b.filter(x => !x.e), l = (m.length ? m : b).sort((x, y) => x.vk - y.vk)[0];
-  return l ? `ab ${eur(l.vk)}/${l.e || 'm²'}` : ''; };
+  return l ? `<span class="nw">ab ${eur(l.vk)}/${l.e || 'm²'}</span>` : ''; };
 function uebersicht() {
   const q = $('q').value.trim();
   if (q || !ohnePreis() || alleZeigen) return false;
