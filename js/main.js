@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.7';
+export const VERSION = '1.9.8';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -273,7 +273,7 @@ function serieSeite() {
   <h1 class="s-titel">${esc(s)}</h1>
   <p class="s-info">${esc(h)} · ${esc(fl[0]?.optik || ts[0].optik)} · ${gr.length} ${gr.length === 1 ? 'Farbe' : 'Farben'} · ${fmt.length} Formate (${esc(fmt.slice(0, 4).join(', '))}${fmt.length > 4 ? ' …' : ''}) · ${abPreis(fl.length ? fl : ts)}</p>
   <h2 class="s-frage">Welche Farbe? <span>Tippen öffnet Formate und Preise</span></h2>
-  <div class="farben">${gr.map(([farbe, v]) => `${(() => { const mb = v.find(x => x.t.img)?.t; return `<div class="fk2${mb ? ' mit-bild' : ''}"><div class="fk2-kopf">${mb ? `<span class="fk2-bild">${tBild(mb, 'klein')}</span>` : `<span class="fk2-muster" style="${muster(v[0].t)}"></span>`}<b>${esc(farbe)}</b></div>`; })()}${v.map(x => zeile(x, v.length === 1)).join('')}</div>`).join('')}</div>
+  <div class="farben">${gr.map(([farbe, v]) => `${(() => { const mb = v.find(x => x.t.img)?.t; return `<div class="fk2${mb ? ' mit-bild' : ''}"><div class="fk2-kopf" data-id="${esc(v[0].t.id)}" role="button" tabindex="0" title="${esc(farbe)} öffnen">${mb ? `<span class="fk2-bild">${tBild(mb, 'klein')}</span>` : `<span class="fk2-muster" style="${muster(v[0].t)}"></span>`}<b>${esc(farbe)}</b></div>`; })()}${v.map(x => zeile(x, v.length === 1)).join('')}</div>`).join('')}</div>
   ${zub.length ? `<h2 class="s-frage zub">Zubehör der Serie <span>Sockel, Stufen, Mosaike, Dekore</span></h2><div class="karten">${zub.map(karte).join('')}</div>` : ''}
   <p class="beispiel">Preisstand: ${esc(K.quellen?.[h] || '')}. Preise brutto je m².</p>`;
   bilderLaden($('inhalt'));
@@ -776,7 +776,7 @@ document.addEventListener('click', async e => {
   if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
   if (e.target.closest('#vl-zeile,#vl-zeile2') && K) { verleihAnsicht = true; document.body.classList.remove('fo'); liste(); scrollTo(0, 0); return; }
   if (e.target.closest('#vl-weg')) { verleihAnsicht = false; zeigen(); return; }
-  const k = e.target.closest('.karte,.fw,.zl,.vl-row');
+  const k = e.target.closest('.karte,.fw,.zl,.vl-row,.fk2-kopf[data-id]');  // ganze Farbkarte (Bild + Name) öffnet die erste Ausführung
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
   if (id === 'klapp') { offen.clear(); document.querySelectorAll('#side details').forEach(d => d.open = false); klappText(); return; }
@@ -912,3 +912,5 @@ $('fdlg').addEventListener('change', async e => {
 });
 
 start();
+// Farbkarte per Tastatur öffnen (Enter/Leertaste)
+document.addEventListener('keydown', e => { const k = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('.fk2-kopf[data-id]'); if (k) { e.preventDefault(); detail(k.dataset.id); } });

@@ -190,6 +190,15 @@ if (!process.env.KATALOG) {
 }
 if (process.env.BILD) await page.screenshot({ path: process.env.BILD });
 pruefe(fehler.length === 0, 'keine Skriptfehler ' + (fehler.join(' | ') || ''));
+{ // Farbkarte: Klick aufs Bild/Namen öffnet die Fliese
+  await page.evaluate(() => document.querySelector('#fdlg')?.open && document.querySelector('#fdlg').close());
+  const t = katalog.fliesen[0];
+  await page.goto(url); await page.waitForSelector('.kachel[data-h]');
+  await page.click(`.kachel[data-h="${t.h}"]`); await page.waitForTimeout(200);
+  const sk = page.locator(`[data-s="${t.s}"]`).first(); if (await sk.count()) { await sk.click(); await page.waitForTimeout(200); }
+  if (await page.locator('.fk2-kopf[data-id]').count()) { await page.locator('.fk2-kopf[data-id]').first().click(); await page.waitForTimeout(200); pruefe(await page.locator('#dlg[open]').count() === 1, 'Farbkarte: Klick aufs Bild öffnet die Fliese'); }
+  else pruefe(false, 'Farbkarte gefunden');
+}
 await browser.close(); server.close();
 console.log(`${ok} ok, ${nok} Fehler`);
 process.exit(nok ? 1 : 0);

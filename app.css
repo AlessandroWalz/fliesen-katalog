@@ -655,3 +655,5 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .papier .blatt.a4 .bbild.leer{display:flex;align-items:center;justify-content:center;color:#8c8c8c;font-size:1.3cqw}
 .fk-haken{display:flex;align-items:flex-start;gap:8px;flex-direction:row!important;font-size:14px;line-height:1.35;cursor:pointer}.fk-haken input{width:18px;height:18px;margin:1px 0 0;flex:none}
 .fk .warn{color:var(--warning);font-weight:600}
+/* Farbkarte: Bild und Name klickbar (Wunsch 19.12.) */
+.fk2-kopf[data-id]{cursor:pointer}.fk2-kopf[data-id]:hover b{text-decoration:underline;text-underline-offset:3px}.fk2-kopf[data-id]:hover img{filter:brightness(1.06)}
