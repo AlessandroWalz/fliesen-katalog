@@ -96,7 +96,8 @@ if (!process.env.KATALOG) {
   await page.fill('#lf-betrag', '96'); await page.dispatchEvent('#lf-betrag', 'change'); await page.waitForTimeout(100);
   pruefe((await page.locator('#fdlg .fsum').last().textContent()).includes('Lieferung 96,00 €'), 'Lieferpreis von Hand 96 € in der Summe');
   await page.click('#fdlg [data-step="1"]');
-  await page.fill('#fdlg input[data-k="name"]', 'Muster'); await page.dispatchEvent('#fdlg input[data-k="name"]', 'change');
+  pruefe(await page.locator('#fdlg input[data-k="plz"]').count() === 1 && await page.locator('#fdlg input[data-k="ort"]').count() === 1 && await page.locator('#fdlg datalist').count() === 0, 'Kundenfelder wie NEO: PLZ und Ort getrennt, keine Kundenliste');
+  for (const [k, v] of [['nachname', 'Muster'], ['plz', '76829'], ['ort', 'Landau']]) { await page.fill(`#fdlg input[data-k="${k}"]`, v); await page.dispatchEvent(`#fdlg input[data-k="${k}"]`, 'change'); }
   await page.fill('#fdlg input[data-k="strasse"]', 'Teststraße 1'); await page.dispatchEvent('#fdlg input[data-k="strasse"]', 'change');
   await page.click('#fdlg .mkfrage label:has-text("Nein")'); await page.waitForTimeout(100);
   await page.click('#fdlg .d-fuss [data-step="2"]');
@@ -106,7 +107,7 @@ if (!process.env.KATALOG) {
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Mengenangaben des Kunden'), 'Satz zu Mengenangaben angewählt');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Sehr geehrte Familie Muster,'), 'Vorschau mit Anrede');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('33,61 €') && (await page.locator('#fdlg .papier').textContent()).includes('19,00 % MwSt.'), 'Angebot netto wie Vorlage: freier VK 33,61 € netto, Summe, MwSt., Endsumme');
-  pruefe((await page.locator('#fdlg .papier').textContent()).includes('Lieferung bis Bordsteinkante') && (await page.locator('#fdlg .papier').textContent()).includes('96,00 €'), 'Angebot mit Position Lieferung bis Bordsteinkante 96 €');
+  pruefe((await page.locator('#fdlg .papier').textContent()).includes('Lieferung nach Landau') && (await page.locator('#fdlg .papier').textContent()).includes('bis Bordsteinkante') && (await page.locator('#fdlg .papier').textContent()).includes('96,00 €'), 'Angebot mit Position Lieferung bis Bordsteinkante 96 €');
   pruefe((await page.locator('#fdlg .papier .btab').textContent()).includes('Fliesen'), 'Überschrift Fliesen über den Positionen');
   await page.click('#fdlg .steps [data-step="0"]'); await page.click('#fdlg .seg2 label:has-text("Abholung")'); await page.waitForTimeout(100); await page.click('#fdlg .steps [data-step="2"]');
   const pap = await page.locator('#fdlg .papier').textContent();
@@ -119,6 +120,12 @@ if (!process.env.KATALOG) {
   const groesse = require('node:fs').statSync(datei).size;
   pruefe(groesse > 2000, 'PDF erstellt (' + groesse + ' Bytes)');
   if (process.env.PDF_ZIEL) require('node:fs').copyFileSync(datei, process.env.PDF_ZIEL);
+  await page.click('#fdlg .steps [data-step="1"]'); await page.click('#fdlg label:has-text("Unternehmen")'); await page.waitForTimeout(150);
+  await page.fill('#fdlg input[data-k="firmenname"]', 'Muster Bau GmbH'); await page.dispatchEvent('#fdlg input[data-k="firmenname"]', 'change');
+  await page.click('#fdlg .d-fuss [data-step="2"]');
+  const fa = await page.locator('#fdlg .papier').textContent();
+  pruefe(fa.includes('Muster Bau GmbH') && fa.includes('D-76829 Landau') && fa.includes('Sehr geehrte Damen und Herren,'), 'Unternehmen: Firmenname in der Anschrift, PLZ/Ort, allgemeine Anrede');
+  pruefe(!(await page.evaluate(() => new Promise(r => { const q = indexedDB.open('fliesen-katalog'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('kunden'); g.onsuccess = () => r(g.result); }; }))), 'keine Kundenliste gespeichert');
   await page.keyboard.press('Escape');
   await page.reload(); await page.waitForSelector('.kachel');
   pruefe(await page.locator('#fr-n').textContent() === '2', 'Warenkorb bleibt nach Neuladen erhalten');

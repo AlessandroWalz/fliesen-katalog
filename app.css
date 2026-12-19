@@ -618,3 +618,7 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .vl-zeile1{display:flex;align-items:center;gap:8px;padding:7px 12px}
 .vl-mehr-b{color:var(--primary);font-size:12.5px;font-weight:600;white-space:nowrap}
 .knopf.leise{color:var(--muted);border-style:dashed}
+
+/* Kundendaten wie NEO: PLZ schmal neben Ort, Zwischenüberschriften */
+.fk-plz{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px 14px}
+.fk-zw{margin:6px 0 -4px;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}

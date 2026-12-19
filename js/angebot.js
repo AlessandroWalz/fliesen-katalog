@@ -14,19 +14,29 @@ const zahl = v => (Number(v) || 0).toLocaleString('de-DE', { minimumFractionDigi
 const datum = d => d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const rund = v => Math.round(v * 100) / 100;
 
+// Kundenfelder wie im NEO-Kundenstamm: art (privat/firma), firmenname, anrede, titel, vorname, nachname, strasse, plz, ort, telefon, email
+export const person = k => [k.anrede, k.titel, k.vorname, k.nachname].map(x => String(x || '').trim()).filter(Boolean).join(' ');
+export const kundeName = k => k.art === 'firma' ? String(k.firmenname || '').trim() : (String(k.nachname || '').trim() ? person(k) : '');
+export const plzOrt = k => [k.plz, k.ort].map(x => String(x || '').trim()).filter(Boolean).join(' ');
 export function anrede(k) {
-  const n = (k.name || '').trim();
-  if (k.anrede === 'Herr' && n) return `Sehr geehrter Herr ${n},`;
-  if (k.anrede === 'Frau' && n) return `Sehr geehrte Frau ${n},`;
-  if (k.anrede === 'Familie' && n) return `Sehr geehrte Familie ${n},`;
+  const n = [k.titel, k.nachname].map(x => String(x || '').trim()).filter(Boolean).join(' ');
+  if (!String(k.nachname || '').trim()) return 'Sehr geehrte Damen und Herren,';
+  if (k.anrede === 'Herr') return `Sehr geehrter Herr ${n},`;
+  if (k.anrede === 'Frau') return `Sehr geehrte Frau ${n},`;
+  if (k.anrede === 'Familie') return `Sehr geehrte Familie ${n},`;
   return 'Sehr geehrte Damen und Herren,';
 }
-// Anschrift: Anrede, Name, Straße, Leerzeile, D-PLZ Ort
+// Anschrift: Privat „Herr / Dr. Max Muster“, Unternehmen „Firma / Name / Ansprechpartner“; dann Straße, Leerzeile, D-PLZ Ort
 export function anschrift(k) {
-  const ort = (k.ort || '').trim();
   const strasse = String(k.strasse || '').trim().replace(/([a-zäöüß.])(\d)/gi, '$1 $2');  // „Westring13“ → „Westring 13“
-  return [k.anrede || '', [k.vorname, k.name].filter(Boolean).join(' '), strasse, '', /^\d{5}\b/.test(ort) ? 'D-' + ort : ort]
-    .filter((z, i, a) => z || (i === 3 && a[2] && a[4]));
+  const plz = String(k.plz || '').trim(), ort = plzOrt(k), zeileOrt = /^\d{5}$/.test(plz) ? 'D-' + ort : ort;
+  const name = [k.titel, k.vorname, k.nachname].map(x => String(x || '').trim()).filter(Boolean).join(' ');
+  const kopf = k.art === 'firma'
+    ? ['Firma', String(k.firmenname || '').trim(), String(k.nachname || '').trim() ? person(k) : '']
+    : [k.anrede || '', name];
+  const z = [...kopf, strasse].filter(Boolean);
+  if (zeileOrt) z.push(...(strasse ? ['', zeileOrt] : [zeileOrt]));
+  return z;
 }
 export const beraterName = s => String(s || '').split('||')[0].trim();
 export const ortOhnePlz = s => String(s || '').replace(/^\s*(D-)?\d{5}\s*/, '').trim();
@@ -129,7 +139,7 @@ export function erstelle(daten, bilder) {
   text('Angebot', INFO_X, 168, { fett: true, size: 14 });
   infoblock(daten, 1).forEach(([l, w], i) => { text(l, INFO_X, 198 + i * 13); text(': ' + w, INFO_X + INFO_W, 198 + i * 13); });
   if (k.betreff) text('Referenz/BV  :  ' + k.betreff, LINKS, 264);
-  text(k.titel || 'Angebot über Feinsteinzeug-Fliesen', LINKS, 345, { fett: true, size: 11 });
+  text(k.ueberschrift || 'Angebot über Feinsteinzeug-Fliesen', LINKS, 345, { fett: true, size: 11 });
   y = 380;
   for (const absatz of anschreiben(k)) {
     if (!absatz) { y += 11; continue; }

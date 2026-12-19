@@ -54,6 +54,7 @@ for (const [g, opt] of Object.entries(geraete)) {
   await page.screenshot({ path: `${D}/v4-detail-aufgeklappt-${g}.png` });
   await page.click('[data-vl="zurueck"]'); await page.waitForTimeout(800);
   pruefe(JSON.parse(dateien['Verleih/verleih.json'].text).eintraege[0].zurueck, 'Zurückgegeben gespeichert');
+  { const e0 = JSON.parse(dateien['Verleih/verleih.json'].text).eintraege[0]; pruefe(!e0.kunde && !e0.tel && !e0.mail, 'Rückgabe löscht Kundendaten'); }
   pruefe(await page.locator('.vl-kurz').count() === 0 && await page.locator('#d-vl').count() === 1, 'danach Knopf „Muster verleihen“');
   await page.click('#d-vl'); await page.waitForSelector('#vl-form');
   await page.fill('#vl-form [name=kunde]', 'Herr Schmidt, Bornheim'); await page.fill('#vl-form [name=tel]', '06348 123'); await page.fill('#vl-form [name=mail]', 'schmidt@example.de');

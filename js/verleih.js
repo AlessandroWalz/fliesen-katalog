@@ -52,7 +52,8 @@ export async function verleihen(daten) {
   const e = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), von: heute(), zurueck: null, erinnert: null, ...daten };
   await aendern(l => { if (l.some(x => x.fid === e.fid && !x.zurueck)) throw new Error('Dieses Muster ist schon verliehen.'); return [...l, e]; });
 }
-export const zurueck = id => aendern(l => l.map(x => x.id === id ? { ...x, zurueck: heute() } : x));
+// Bei Rückgabe Kundendaten löschen: kein eigener Kundenstamm (Vorgabe NEO), nur Muster und Datum bleiben
+export const zurueck = id => aendern(l => l.map(x => x.id === id ? { ...x, zurueck: heute(), kunde: '', tel: '', mail: '' } : x.zurueck && x.kunde ? { ...x, kunde: '', tel: '', mail: '' } : x));
 export const verlaengern = (id, tage = 7) => aendern(l => l.map(x => x.id === id ? { ...x, bis: plusTage(x.bis < heute() ? heute() : x.bis, tage), erinnert: null } : x));
 
 // Mail-Text an den Kunden (öffnet das eigene Mailprogramm, nichts wird automatisch verschickt)
