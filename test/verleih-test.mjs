@@ -22,6 +22,7 @@ for (const [g, opt] of Object.entries(geraete)) {
     const u = new URL(route.request().url()), p = decodeURIComponent(u.pathname), m = route.request().method();
     const json = (o, s = 200) => route.fulfill({ status: s, contentType: 'application/json', body: JSON.stringify(o) });
     if (p.includes('/me/drive/root:/')) return json({ id: 'APP', parentReference: { driveId: 'D' } });
+    if (p.endsWith('/v1.0/me')) return json({ mail: 'aw@test.de', userPrincipalName: 'aw@test.de' });
     if (p.endsWith('/me/sendMail')) { mails.push(JSON.parse(route.request().postData())); return route.fulfill({ status: 202 }); }
     const mm = p.match(/items\/APP:\/(.+?)(:\/content)?$/);
     if (!mm) return json({}, 404);
@@ -41,6 +42,9 @@ for (const [g, opt] of Object.entries(geraete)) {
   pruefe(await page.locator('#vl-zeile').isVisible() || g === 'handy', 'Verliehen-Zeile sichtbar');
   pruefe((await page.textContent('#vl-zeile')).includes('1 überfällig'), 'überfällig gezählt');
   pruefe(mails.length === 1 && mails[0].message.toRecipients[0].emailAddress.address === 'aw@test.de', 'Erinnerungs-Mail an Berater');
+  const cache = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('fliesen-katalog'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('verleih'); g.onsuccess = () => r(g.result); }; }));
+  pruefe(cache && cache.liste.length && !cache.liste.some(e => e.kunde || e.tel || e.mail), 'Verleih-Zwischenspeicher ohne Kundendaten');
+  pruefe((await page.textContent('#vl-zeile')).length > 0, 'Liste trotzdem mit Kunde aus OneDrive geladen');
   await page.waitForTimeout(1500); pruefe(JSON.parse(dateien['Verleih/verleih.json'].text).eintraege[0].erinnert, 'Erinnerung vermerkt (nur 1x am Tag)');
   if (g === 'handy') { await page.locator('button:has-text("Filter")').first().click(); await page.waitForTimeout(300); }
   await page.screenshot({ path: `${D}/v1-links-${g}.png` });

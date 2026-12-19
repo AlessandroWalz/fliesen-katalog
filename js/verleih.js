@@ -16,8 +16,11 @@ export const ueberfaellig = () => offen().filter(e => tageUeber(e) > 0);
 export const plusTage = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
 export const datum = d => d ? new Date(d).toLocaleDateString('de-DE') : '';
 
-export async function ausCache() { const c = await db.hole('verleih'); if (c) { liste = c.liste || []; etag = c.etag || ''; } }
-async function merken() { await db.setze('verleih', { liste, etag }); }
+// Zwischenspeicher auf dem Gerät OHNE Kundendaten (Vorgabe Rico 19.12.): offline sieht man Muster, Datum und Berater,
+// den Kunden nur online. Ohne eTag gespeichert, damit nach dem Start immer die volle Liste aus OneDrive kommt.
+const ohneKunde = l => l.map(({ kunde, tel, mail, ...x }) => x);
+export async function ausCache() { const c = await db.hole('verleih'); if (c) { liste = ohneKunde(c.liste || []); etag = ''; if ((c.liste || []).some(e => e.kunde || e.tel || e.mail) || c.etag) merken(); } }
+async function merken() { await db.setze('verleih', { liste: ohneKunde(liste), etag: '' }); }
 
 // Neu laden, wenn sich die Datei geändert hat. Liefert true bei Änderung.
 export async function laden(immer = false) {
@@ -70,7 +73,7 @@ export async function beraterErinnern() {
   if (!meine.length) return 0;
   const zeilen = meine.map(e => `• Nr. ${e.nr} ${e.fliese}: ${e.kunde}${e.tel ? ', Tel. ' + e.tel : ''} (zurück bis ${datum(e.bis)}, ${tageUeber(e)} Tag${tageUeber(e) === 1 ? '' : 'e'} überfällig)`);
   try {
-    await od.sendeMail(kt.konto, `Fliesen-Katalog: ${meine.length} Muster nicht zurückgebracht`, `Diese Muster sind überfällig:\n\n${zeilen.join('\n')}\n\nIn der App unter „Verliehen“ kannst du sie als zurückgegeben markieren, verlängern oder den Kunden erinnern.`);
+    await od.sendeMailAnMich(`Fliesen-Katalog: ${meine.length} Muster nicht zurückgebracht`, `Diese Muster sind überfällig:\n\n${zeilen.join('\n')}\n\nIn der App unter „Verliehen“ kannst du sie als zurückgegeben markieren, verlängern oder den Kunden erinnern.`);
   } catch { return 0; }
   const ids = new Set(meine.map(e => e.id));
   try { await aendern(l => l.map(x => ids.has(x.id) ? { ...x, erinnert: heute() } : x)); } catch (e) { console.warn('Erinnerung nicht vermerkt', e); }

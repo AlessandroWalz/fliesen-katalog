@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.6';
+export const VERSION = '1.9.7';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -373,7 +373,7 @@ function vlKurz(t) {
   if (r) return `<div class="vl-kurz raus"><div class="vl-zeile1"><span class="vl-p"></span><span class="vl-s">Nicht mehr in der Ausstellung seit ${esc(vl.datum(r.datum))}${r.von ? ' (' + esc(r.von) + ')' : ''}${r.grund ? ': ' + esc(r.grund) : ''}</span><button class="vl-mehr-b" id="d-wieder">Wieder aufnehmen</button></div></div>`;
   const e = vl.fuer(t.id); if (!e) return '';
   const ue = vl.tageUeber(e);
-  return `<details class="vl-kurz${ue > 0 ? ' ue' : ''}"><summary><span class="vl-p"></span><span class="vl-s">Muster verliehen an <b>${esc(e.kunde)}</b> bis ${esc(vl.datum(e.bis))}${ue > 0 ? ` · <b class="ue">${tageText(ue)} überfällig</b>` : ''}</span><span class="vl-mehr">Details</span></summary>
+  return `<details class="vl-kurz${ue > 0 ? ' ue' : ''}"><summary><span class="vl-p"></span><span class="vl-s">Muster verliehen${e.kunde ? ` an <b>${esc(e.kunde)}</b>` : ''} bis ${esc(vl.datum(e.bis))}${ue > 0 ? ` · <b class="ue">${tageText(ue)} überfällig</b>` : ''}</span><span class="vl-mehr">Details</span></summary>
   <div class="vl-inhalt"><div class="g">${e.tel ? `<span>Telefon</span><a href="tel:${esc(e.tel.replace(/[^+\d]/g, ''))}">${esc(e.tel)}</a>` : ''}${e.mail ? `<span>Mail</span><a href="mailto:${esc(e.mail)}">${esc(e.mail)}</a>` : ''}<span>Ausgeliehen</span><span class="w">${esc(vl.datum(e.von))}${e.berater ? ' von ' + esc(e.berater) : ''}</span><span>Zurück bis</span><span class="w">${esc(vl.datum(e.bis))}</span></div>
   <div class="kn"><button class="p" data-vl="zurueck" data-vlid="${esc(e.id)}">Zurückgegeben</button>${e.mail ? `<a class="kn-a" href="${esc(vl.kundenMail(e))}">Erinnerung per Mail</a>` : ''}${e.tel ? `<a class="kn-a" href="tel:${esc(e.tel.replace(/[^+\d]/g, ''))}">Anrufen</a>` : ''}<button data-vl="verl" data-vlid="${esc(e.id)}">1 Woche verlängern</button></div></div></details>`;
 }
@@ -390,7 +390,7 @@ function verleihSeite() {
   const l = [...vl.offen()].sort((a, b) => a.bis.localeCompare(b.bis));
   $('inhalt').innerHTML = `<p class="pfad"><button id="vl-weg">‹ Zurück zum Katalog</button></p><h1>Verliehene Muster</h1>
   ${l.length ? `<div class="vl-liste">${l.map(e => { const t = T.find(x => x.id === e.fid), ue = vl.tageUeber(e);
-    return `<button class="vl-row${ue > 0 ? ' ue' : ''}" data-id="${esc(e.fid)}"><span class="zl-b" style="${t && !t.img ? muster(t) : ''}">${t ? tBild(t, 'klein') : ''}</span><span class="vl-r1"><b>Nr. ${esc(e.nr)} · ${esc(e.fliese)}</b><span>${esc(e.kunde)}${e.tel ? ' · ' + esc(e.tel) : ''}${e.berater ? ' · Berater ' + esc(e.berater) : ''}</span></span><span class="vl-r2"><b>${ue > 0 ? tageText(ue) + ' überfällig' : 'bis ' + esc(vl.datum(e.bis))}</b><span>seit ${esc(vl.datum(e.von))}</span></span></button>`; }).join('')}</div>` : '<p class="leer">Zurzeit ist kein Muster verliehen.</p>'}`;
+    return `<button class="vl-row${ue > 0 ? ' ue' : ''}" data-id="${esc(e.fid)}"><span class="zl-b" style="${t && !t.img ? muster(t) : ''}">${t ? tBild(t, 'klein') : ''}</span><span class="vl-r1"><b>Nr. ${esc(e.nr)} · ${esc(e.fliese)}</b><span>${e.kunde ? esc(e.kunde) : '<i>Kunde nur online sichtbar</i>'}${e.tel ? ' · ' + esc(e.tel) : ''}${e.berater ? ' · Berater ' + esc(e.berater) : ''}</span></span><span class="vl-r2"><b>${ue > 0 ? tageText(ue) + ' überfällig' : 'bis ' + esc(vl.datum(e.bis))}</b><span>seit ${esc(vl.datum(e.von))}</span></span></button>`; }).join('')}</div>` : '<p class="leer">Zurzeit ist kein Muster verliehen.</p>'}`;
   bilderLaden($('inhalt'));
 }
 async function vlAktion(fn, id) {
@@ -457,7 +457,10 @@ function lieferBlock(r) {
 // Warenkorb-Knopf in der Fliesen-Ansicht (neben dem X), erscheint, sobald etwas im Warenkorb liegt
 const korbKnopf = () => `<button class="d-korb" id="d-korb" ${korb.length ? '' : 'hidden'} aria-label="Zum Warenkorb"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.4a1.5 1.5 0 0 0 1.5-1.2L21 7H6.4"/></svg><span id="d-korb-n">${korb.length}</span></button>`;
 function korbKnopfAkt() { const b = $('d-korb'); if (!b) return; b.hidden = !korb.length; $('d-korb-n').textContent = korb.length; b.classList.remove('neu'); void b.offsetWidth; b.classList.add('neu'); }
-async function korbSpeichern() { $('fr-n').textContent = korb.length || ''; korbKnopfAkt(); await db.setze('korb', { korb, opt, kunde }); }
+// Auf dem Gerät nur Warenkorb und Einstellungen merken, KEINE Kundendaten (Vorgabe Rico 19.12.: Kundendaten nicht im Browser).
+// Vom Kunden bleiben nur Berater und Zeichen (Mitarbeiterangaben); Name, Anschrift, Telefon usw. leben nur bis zum Neuladen.
+const kundeFuerGeraet = () => ({ berater: kunde.berater || '', zeichen: kunde.zeichen || '' });
+async function korbSpeichern() { $('fr-n').textContent = korb.length || ''; korbKnopfAkt(); const { lfOrt, ...o } = opt; await db.setze('korb', { korb, opt: o, kunde: kundeFuerGeraet() }); }
 
 const zelle = (wert, unter, l, kl) => `<td class="${kl}" data-l="${l}"><span class="w">${wert}</span><span class="u">${unter || '&nbsp;'}</span></td>`;
 let korbStufe = -1;  // Schritt der letzten Anzeige: bleibt er gleich, bleibt auch die Scrollposition
@@ -740,7 +743,7 @@ async function start() {
   const gespeichert = await db.hole('korb');
   kmListe = (await db.hole('kmliste')) || {};
   lieferTarif = (await db.hole('liefertarif')) || null;
-  if (gespeichert) { korb = gespeichert.korb || []; Object.assign(opt, gespeichert.opt || {}, { schritt: 0 }); if (!['abholung', 'lieferung'].includes(opt.lief)) opt.lief = /abholung/i.test(opt.lief) ? 'abholung' : 'lieferung'; kunde = kundeUmstellen(gespeichert.kunde); }
+  if (gespeichert) { korb = gespeichert.korb || []; Object.assign(opt, gespeichert.opt || {}, { schritt: 0 }); if (!['abholung', 'lieferung'].includes(opt.lief)) opt.lief = /abholung/i.test(opt.lief) ? 'abholung' : 'lieferung'; kunde = kundeUmstellen({ berater: gespeichert.kunde?.berater || '', zeichen: gespeichert.kunde?.zeichen || '' }); opt.lfOrt = ''; if (gespeichert.kunde && Object.keys(gespeichert.kunde).some(k => !['berater', 'zeichen'].includes(k))) korbSpeichern(); }  // alte gespeicherte Kundendaten vom Gerät löschen
   db.loesche('kunden').catch(() => {});  // keine eigene Kundenliste mehr (Kundenstamm nur in NEO)
   const kt = await od.konto();
   if (kt && !kunde.berater) kunde.berater = (kt.name || '').split('||')[0].trim();  // „Alessandro Walz || Marmor-Walz GmbH“ → Name

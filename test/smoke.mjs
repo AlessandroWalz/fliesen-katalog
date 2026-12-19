@@ -139,6 +139,8 @@ if (!process.env.KATALOG) {
   await page.click('#fdlg .d-fuss [data-step="2"]');
   const fa = await page.locator('#fdlg .papier').textContent();
   pruefe(fa.includes('Muster Bau GmbH') && fa.includes('D-76829 Landau') && fa.includes('Sehr geehrte Damen und Herren,'), 'Unternehmen: Firmenname in der Anschrift, PLZ/Ort, allgemeine Anrede');
+  const gesp = await page.evaluate(() => new Promise(r => { const q = indexedDB.open('fliesen-katalog'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('korb'); g.onsuccess = () => r(g.result); }; }));
+  pruefe(gesp && !JSON.stringify(gesp).includes('Muster') && !JSON.stringify(gesp).includes('Landau') && !JSON.stringify(gesp).includes('Teststraße'), 'Kundendaten nicht auf dem Gerät gespeichert');
   pruefe(!(await page.evaluate(() => new Promise(r => { const q = indexedDB.open('fliesen-katalog'); q.onsuccess = () => { const g = q.result.transaction('kv').objectStore('kv').get('kunden'); g.onsuccess = () => r(g.result); }; }))), 'keine Kundenliste gespeichert');
   await page.keyboard.press('Escape');
   await page.reload(); await page.waitForSelector('.kachel');

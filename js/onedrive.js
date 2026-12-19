@@ -188,8 +188,12 @@ export async function speichereInApp(name, text, etag) {
   return it?.eTag || '';
 }
 
-// Mail aus dem eigenen Postfach senden (Erinnerung an sich selbst). Braucht die Berechtigung Mail.Send.
-export async function sendeMail(an, betreff, text) {
+// Mail aus dem eigenen Postfach an sich selbst (Erinnerung). Braucht Mail.Send. Die Empfängeradresse kommt immer
+// aus dem angemeldeten Konto (/me), eine andere Adresse ist nicht möglich (Zusage an Rico 19.12.).
+export async function sendeMailAnMich(betreff, text) {
+  const ich = await graph('/me?$select=mail,userPrincipalName');
+  const an = ich?.mail || ich?.userPrincipalName;
+  if (!an) throw new Error('Eigene Mailadresse unbekannt');
   await graph('/me/sendMail', { methode: 'POST', kopf: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: { subject: betreff, body: { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: an } }] }, saveToSentItems: false }) });
 }
