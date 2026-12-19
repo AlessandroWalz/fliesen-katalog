@@ -64,10 +64,26 @@ for (const [g, opt] of Object.entries(geraete)) {
   pruefe(await page.locator('.vl-kurz:not(.ue)').count() === 1, 'Detail zeigt neuen Verleih (nicht überfällig)');
   await page.click('.vl-kurz summary'); await page.click('[data-vl="verl"]'); await page.waitForTimeout(800);
   pruefe(JSON.parse(dateien['Verleih/verleih.json'].text).eintraege[1].bis > l[1].bis, 'verlängert');
+  // Aus der Ausstellung nehmen (andere Fliese mit Nummer: W16)
+  await page.evaluate(() => document.getElementById('dlg').close());
+  await page.evaluate(() => document.querySelector('.zl[data-id="ariostea-ultra-pietre-azul-bateig-limestone"], .vl-row')?.click());
+  await page.evaluate(() => { const b = document.createElement('button'); b.className = 'karte'; b.dataset.id = 'ariostea-ultra-pietre-azul-bateig-limestone'; document.body.append(b); b.click(); b.remove(); });
+  await page.waitForSelector('#dlg[open] #d-raus'); await page.click('#d-raus'); await page.fill('#raus-form [name=grund]', 'Fliese ausgelaufen');
+  await page.screenshot({ path: `${D}/r1-rausnehmen-${g}.png` });
+  await page.click('#raus-form button.an'); await page.waitForTimeout(800);
+  const ra = JSON.parse(dateien['Verleih/ausstellung.json'].text).raus;
+  pruefe(ra['ariostea-ultra-pietre-azul-bateig-limestone']?.grund === 'Fliese ausgelaufen', 'rausgenommen gespeichert');
+  pruefe(await page.locator('.vl-kurz.raus').count() === 1 && await page.locator('#d-vl').count() === 0, 'Detail: nicht mehr in der Ausstellung, kein Verleihen');
+  await page.screenshot({ path: `${D}/r2-raus-detail-${g}.png` });
+  await page.click('#d-wieder'); await page.waitForTimeout(800);
+  pruefe(!JSON.parse(dateien['Verleih/ausstellung.json'].text).raus['ariostea-ultra-pietre-azul-bateig-limestone'], 'wieder aufgenommen');
+  await page.click('#d-raus'); await page.click('#raus-form button.an'); await page.waitForTimeout(800);
   await page.evaluate(() => document.getElementById('dlg').close());
   await page.click('#vl-weg').catch(() => {}); await page.waitForTimeout(300);
   await page.click('.kachel[data-h="Ariostea"]'); await page.click('.kachel[data-s="Ultra Pietre"]'); await page.waitForTimeout(800);
   pruefe(await page.locator('.fw .nrb.weg').count() === 1, 'Farbkarte zeigt „verliehen“');
+  await page.click('#nav-aus'); await page.waitForTimeout(300); await page.click('.kachel[data-h="Ariostea"]'); await page.click('.kachel[data-s="Ultra Pietre"]'); await page.waitForTimeout(500);
+  pruefe(await page.locator('.fw[data-id="ariostea-ultra-pietre-azul-bateig-limestone"]').count() === 0 && await page.locator('.fw[data-id="ariostea-ultra-pietre-basaltina-antracite"]').count() === 1, 'Ausstellung ohne rausgenommene Fliese');
   await ctx.close();
 }
 console.log(ok + ' ok, ' + fehler + ' Fehler');

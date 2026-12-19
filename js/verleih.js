@@ -75,3 +75,36 @@ export async function beraterErinnern() {
   try { await aendern(l => l.map(x => ids.has(x.id) ? { ...x, erinnert: heute() } : x)); } catch (e) { console.warn('Erinnerung nicht vermerkt', e); }
   return meine.length;
 }
+
+// Fliesen, die nicht mehr in der Ausstellung sind (Muster entfernt, Fliese ausgelaufen). Nummern bleiben erhalten.
+// Gemeinsame Datei App/Verleih/ausstellung.json: { raus: { <id>: { datum, von, grund } } }
+const RAUS = 'Verleih/ausstellung.json';
+let raus = {}, rausEtag = '';
+export const istRaus = id => !!raus[id];
+export const rausInfo = id => raus[id];
+export async function rausAusCache() { const c = await db.hole('ausstellung'); if (c) { raus = c.raus || {}; rausEtag = c.etag || ''; } }
+export async function rausLaden(immer = false) {
+  const r = await od.holeAusApp(RAUS, immer ? '' : rausEtag);
+  if (r.fehlt) { const war = Object.keys(raus).length; raus = {}; rausEtag = ''; await db.setze('ausstellung', { raus, etag: '' }); return !!war; }
+  if (!r.neu) return false;
+  raus = JSON.parse(await r.blob.text()).raus || {}; rausEtag = r.etag; await db.setze('ausstellung', { raus, etag: rausEtag });
+  return true;
+}
+async function rausAendern(fn) {
+  if (!(await od.konto())) throw new Error('Bitte zuerst anmelden.');
+  for (let v = 0; v < 3; v++) {
+    await rausLaden(true);
+    const neu = fn({ ...raus });
+    try {
+      rausEtag = await od.speichereInApp(RAUS, JSON.stringify({ hinweis: 'Fliesen, die nicht mehr in der Ausstellung sind. Bitte nur über die App ändern.', raus: neu }, null, 1), rausEtag || '');
+      raus = neu; await db.setze('ausstellung', { raus, etag: rausEtag }); return;
+    } catch (e) {
+      if (e.status === 412 || e.status === 409) continue;
+      if (e.status === 403 || e.status === 401) throw new Error('Keine Schreibrechte im Ordner „App/Verleih“. Bitte bei Alessandro melden.');
+      throw e;
+    }
+  }
+  throw new Error('Speichern hat nicht geklappt, bitte nochmal versuchen.');
+}
+export async function rausNehmen(id, grund) { const kt = await od.konto(); await rausAendern(r => ({ ...r, [id]: { datum: heute(), von: kt?.name?.split('||')[0].trim() || '', grund: grund || '' } })); }
+export const wiederAufnehmen = id => rausAendern(r => { delete r[id]; return r; });
