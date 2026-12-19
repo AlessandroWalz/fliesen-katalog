@@ -55,6 +55,7 @@ if (!process.env.KATALOG) {
   pruefe((await page.textContent('details.f[data-k="h"] summary .n')) === 'Musterhaus' && await page.locator('#reset').isVisible(), 'gewählter Wert steht in der Filterzeile');
   pruefe(await page.locator('#facets2 details.f[data-k="r"]').count() === 1, 'Rutschhemmung unter Weitere Filter');
   await page.click('#reset');
+  pruefe(await page.locator('#side details[open]').count() === 0, 'Zurücksetzen klappt alle Filter zu');
   pruefe(await page.locator('.dk').count() === 0, 'kein 2-cm-Schild');
   await page.fill('#nr', 'w1'); await page.click('#nrf button');
   pruefe(await page.locator('#dlg[open] h2').textContent() === 'Probe Stein Grau', 'Nummer W1 öffnet die Fliese');

@@ -677,7 +677,7 @@ document.addEventListener('click', async e => {
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
   if (id === 'klapp') { const zu = offen.size > 0; offen.clear(); if (!zu) FAC.forEach(([x]) => offen.add(x)); document.querySelectorAll('details.f').forEach(d => d.open = !zu); klappText(); return; }
-  if (id === 'reset' || id === 'reset2') { alleZeigen = false; FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
+  if (id === 'reset' || id === 'reset2') { alleZeigen = false; offen.clear(); document.querySelectorAll('#side details').forEach(d => d.open = false); FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = ''; zeigen(); }
   else if (id === 'ohnef') { FAC.forEach(([x]) => sel[x].clear()); $('pmin').value = $('pmax').value = ''; zeigen(); }
   else if (id === 'mehr') { anzahl += SEITE; liste(); }
   else if (id === 'auf-f') document.body.classList.add('fo');
