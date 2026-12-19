@@ -535,9 +535,8 @@ async function pdfErstellen() {
   const r = rechnen();
   const nr = kunde.angnr || angebotsNr;
   const blob = angebot.erstelle({ nummer: nr, datum: new Date(), kunde, berater: kunde.berater, a: r.a }, bilder);
-  // Dateiname, den der Kunde in WhatsApp/Mail sieht: „Ihr Fliesen-Angebot – Herr Müller (F-20261219-1130).pdf“
-  const fuer = kunde.art === 'firma' ? kunde.firmenname : [kunde.anrede, kunde.titel, kunde.nachname].filter(Boolean).join(' ');
-  const name = `Ihr Fliesen-Angebot${fuer ? ' – ' + fuer : ''} (${nr})`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
+  // Dateiname, den der Kunde in WhatsApp/Mail sieht (ohne Kundennamen, Wunsch Alessandro): „Ihr Fliesen-Angebot F-20261219-1130.pdf“
+  const name = `Ihr Fliesen-Angebot ${nr}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
   const datei = new File([blob], name, { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const teilbar = !!navigator.canShare?.({ files: [datei] });
