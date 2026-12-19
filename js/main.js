@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.0';
+export const VERSION = '1.9.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -116,7 +116,7 @@ async function bildIndex() {
     return (bildIdx = daten);
   } catch (e) { return alt?.daten || { pakete: {} }; }
 }
-const ausPaket = bildLeser({ index: bildIndex, paketUrl: od.paketUrl });
+const ausPaket = bildLeser({ index: bildIndex, paketUrl: od.paketUrl, ganzHolen: od.paketGanz, melde: t => console.warn(t) });
 async function bildUrl(pfad, v) {
   const key = pfad + '@' + v;
   if (bildUrls[key]) return bildUrls[key];
@@ -125,7 +125,7 @@ async function bildUrl(pfad, v) {
   let blob = await db.hole(dk);
   if (!blob) {
     if (!(await od.konto())) return null;
-    blob = await ausPaket(pfad).catch(() => null) || await od.holeBild('bilder/' + pfad + '.jpg');
+    blob = await ausPaket(pfad).catch(e => (console.warn('Bild ' + pfad, e), null)) || await od.holeBild('bilder/' + pfad + '.jpg');
     if (!blob) return null;
     if (!pfad.startsWith('gross/')) await db.setze(dk, blob);  // Vollbilder nicht dauerhaft speichern (Platz)
   }

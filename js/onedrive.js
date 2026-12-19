@@ -160,10 +160,16 @@ export async function paketUrl(name, neu) {
   const z = paketLinks[name];
   if (z && !neu && Date.now() - z.t < 45 * 60e3) return z.u;
   const basis = await appOrdner();
-  const it = await graph(`${basis}:/bilder/${encodeURIComponent(name)}?$select=id,@microsoft.graph.downloadUrl`, { ok404: true });
+  const it = await graph(`${basis}:/bilder/${encodeURIComponent(name)}`, { ok404: true });  // downloadUrl kommt ohne $select mit
   const u = it?.['@microsoft.graph.downloadUrl'] || null;
   paketLinks[name] = { u, t: Date.now() };
   return u;
+}
+// Ganzes Bildpaket über Graph (/content, wie katalog.json), wenn der Bereichsabruf nicht geht
+export async function paketGanz(name) {
+  const basis = await appOrdner();
+  const r = await graph(`${basis}:/bilder/${encodeURIComponent(name)}:/content`, { roh: true });
+  return r.arrayBuffer();
 }
 
 // Angebots-PDF im eigenen OneDrive ablegen, liefert den Web-Link
