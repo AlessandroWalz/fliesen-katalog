@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.3';
+export const VERSION = '1.9.4';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -460,6 +460,15 @@ async function korbSpeichern() { $('fr-n').textContent = korb.length || ''; korb
 
 const zelle = (wert, unter, l, kl) => `<td class="${kl}" data-l="${l}"><span class="w">${wert}</span><span class="u">${unter || '&nbsp;'}</span></td>`;
 let korbStufe = -1;  // Schritt der letzten Anzeige: bleibt er gleich, bleibt auch die Scrollposition
+// Angebotsvorschau am Handy: Blatt in fester Breite setzen und als Ganzes verkleinern, damit nichts abgeschnitten wird
+const BLATT_B = 700;
+function blattSkalieren() {
+  const p = $('fdlg').querySelector('.papier'); if (!p) return;
+  const z = Math.min(1, p.clientWidth / BLATT_B);
+  p.classList.toggle('klein', z < 1);
+  p.querySelectorAll('.blatt:not(.a4)').forEach(b => { b.style.zoom = z < 1 ? z : ''; });
+}
+addEventListener('resize', () => { if ($('fdlg').open && opt.schritt === 2) blattSkalieren(); });
 function korbZeigen() {
   if (!$('fdlg').open) return;
   const alt = $('fdlg').querySelector('.d-body'), gleich = korbStufe === opt.schritt;
@@ -487,6 +496,7 @@ function korbZeigen() {
     inhalt = `<div class="papier">${vorschau(r)}</div><div class="d-fuss"><button class="knopf an" id="pdf">PDF erstellen</button><button class="knopf" data-step="1">Zurück</button></div><p class="netto" id="pdfmsg" style="margin:8px 0 0"></p>`;
   }
   $('fdlg').innerHTML = `<div class="d-wrap">${zu('fzu')}<div class="d-body">${kopf}${inhalt}</div></div>`;
+  if (s === 2) blattSkalieren();
   $('fdlg').scrollTop = pos[0]; $('fdlg').querySelector('.d-body').scrollTop = pos[1];  // nicht nach oben springen
 }
 
@@ -524,7 +534,12 @@ function nummer() {
 async function pdfErstellen() {
   const msg = $('pdfmsg');
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
-  if (!angebot.kundeName(kunde)) { msg.textContent = kunde.art === 'firma' ? 'Bitte zuerst den Firmennamen eintragen.' : 'Bitte zuerst den Nachnamen des Kunden eintragen.'; opt.schritt = 1; korbZeigen(); return; }
+  if (!angebot.kundeName(kunde)) {  // Hinweis als Toast, sonst verschwindet er beim Wechsel zu den Kundendaten
+    const feld = kunde.art === 'firma' ? 'firmenname' : 'nachname';
+    opt.schritt = 1; korbZeigen(); toast(kunde.art === 'firma' ? 'Für das PDF fehlt noch der Firmenname.' : 'Für das PDF fehlt noch der Nachname des Kunden.');
+    const f = $('fdlg').querySelector(`input[data-k="${feld}"]`); if (f) { f.closest('.fk').classList.add('fehlt'); f.scrollIntoView({ block: 'center' }); f.focus({ preventScroll: true }); }
+    return;
+  }
   if (opt.mengeKunde == null) { opt.schritt = 1; korbZeigen(); toast('Bitte noch angeben, ob der Kunde die Mengen ermittelt hat.'); return; }
   const r = rechnen();
   const nr = kunde.angnr || angebotsNr;
@@ -532,7 +547,9 @@ async function pdfErstellen() {
   const name = `Angebot ${nr} ${[kunde.art === 'firma' ? kunde.firmenname : kunde.nachname, kunde.betreff].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
   const datei = new File([blob], name, { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
-  msg.innerHTML = `<a class="knopf" href="${url}" download="${esc(name)}">PDF speichern</a> ${navigator.canShare?.({ files: [datei] }) ? '<button class="knopf" id="teilen">Teilen / per E-Mail</button>' : ''} <a class="knopf" href="${url}" target="_blank" rel="noopener">Ansehen</a> <span id="odmsg"></span>`;
+  const teilbar = !!navigator.canShare?.({ files: [datei] });
+  msg.innerHTML = `<span class="pdf-fertig">PDF fertig: ${esc(name)}</span><span class="pdf-kn">${teilbar ? '<button class="knopf an" id="teilen">Senden (WhatsApp, Mail …)</button>' : ''}<a class="knopf${teilbar ? '' : ' an'}" href="${url}" download="${esc(name)}">PDF speichern</a><a class="knopf" href="${url}" target="_blank" rel="noopener">Ansehen</a></span><span id="odmsg"></span>`;
+  msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   $('teilen')?.addEventListener('click', () => navigator.share({ files: [datei], title: name }).catch(() => {}));
   if (await od.konto()) {
     $('odmsg').textContent = 'Wird in OneDrive abgelegt …';
@@ -869,6 +886,7 @@ $('fdlg').addEventListener('change', async e => {
   else if (g.dataset.k === 'lief') opt.lief = g.value;
   else if (g.dataset.k) {
     kunde[g.dataset.k] = g.value;
+    g.closest('.fk')?.classList.remove('fehlt');
     if (g.dataset.k === 'art') { if (g.value === 'firma' && kunde.anrede === 'Familie') kunde.anrede = ''; if (g.value === 'privat' && !kunde.anrede) kunde.anrede = 'Familie'; setTimeout(korbZeigen); }
     korbSpeichern();
     return;
