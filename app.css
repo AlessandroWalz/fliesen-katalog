@@ -510,7 +510,7 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
 .fk2-bild{display:block;aspect-ratio:2/1;background:var(--border-2);overflow:hidden;border-bottom:1px solid var(--border)}
 @media(max-width:700px){.fk2.mit-bild .fk2-kopf{flex-direction:row;align-items:center;gap:14px;padding:12px 16px}.fk2.mit-bild .fk2-kopf b{padding:0}.fk2-bild{width:84px;aspect-ratio:1/1;flex:none;border:1px solid var(--border);border-radius:10px}}
 .fw{display:flex;align-items:center;gap:10px;padding:11px 12px 11px 16px;border-top:1px solid var(--border);text-align:left;width:100%}
-.fw:hover{background:var(--primary-soft)}
+@media(hover:hover){.fw:hover{background:var(--primary-soft)}}  /* am Handy bleibt :hover nach dem Tippen hängen (erste Farbe grün) */
 .fw svg{width:18px;height:18px;color:var(--primary);flex:none}
 .fw-l{flex:1;min-width:0;display:flex;flex-direction:column}
 .fw-l b{font-size:16px}
@@ -656,7 +656,7 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .fk-haken{display:flex;align-items:flex-start;gap:8px;flex-direction:row!important;font-size:14px;line-height:1.35;cursor:pointer}.fk-haken input{width:18px;height:18px;margin:1px 0 0;flex:none}
 .fk .warn{color:var(--warning);font-weight:600}
 /* Farbkarte: Bild und Name klickbar (Wunsch 19.12.) */
-.fk2-kopf[data-id]{cursor:pointer}.fk2-kopf[data-id]:hover b{text-decoration:underline;text-underline-offset:3px}.fk2-kopf[data-id]:hover img{filter:brightness(1.06)}
+.fk2-kopf[data-id]{cursor:pointer}@media(hover:hover){.fk2-kopf[data-id]:hover b{text-decoration:underline;text-underline-offset:3px}.fk2-kopf[data-id]:hover img{filter:brightness(1.06)}}
 /* EK-Schalter im Fenster „Angebot erstellen“ */
 .fk-titel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-right:48px}.fk-titel h2{margin-right:auto}.fk-titel .ek-t2{min-height:36px;padding:6px 14px;font-size:14px}
 
@@ -698,3 +698,18 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .s-frei{height:34px;min-width:220px;border:1px solid var(--input-border);border-radius:8px;padding:0 10px;font:inherit;font-size:16px;background:var(--surface);color:var(--text)}
 .s-leeren{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:14px}
 @media(max-width:600px){.s-block{grid-template-columns:1fr;gap:6px}.s-t{padding-top:0}.s-kunde{grid-template-columns:1fr 1fr}.s-pos{grid-template-columns:64px 1fr 32px}}
+
+/* 1.10.1 Handy (Rückmeldung 19.12.): EK im Detail wirklich ausblenden (#dlg td{display:block} war stärker) */
+.ohne-ek .ek,.ohne-ek .ekc,.ohne-ek #dlg td.ekc,.ohne-ek #dlg th.ekc{display:none!important}
+/* Höhe nach sichtbarem Bereich (Safari-Leisten), sonst oben/unten abgeschnitten */
+@supports(height:100dvh){dialog{max-height:calc(100dvh - 24px)}.d-body,#fdlg .d-body{max-height:calc(100dvh - 24px)}}
+@media(max-width:820px){
+ html{overflow-x:clip}body{overflow:visible}  /* nur die Seite scrollt, nicht zusätzlich body (iOS: Hochscrollen hakte) */
+ /* Fliese und Angebot am Handy als Vollbild */
+ #dlg,#dlg.mit-bild,#fdlg{width:100vw;max-width:100vw;height:100vh;max-height:100vh;margin:0;border:0;border-radius:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+ @supports(height:100dvh){#dlg,#dlg.mit-bild,#fdlg{height:100dvh;max-height:100dvh}}
+ #dlg .d-body,#fdlg .d-body{max-height:none;padding-top:calc(18px + env(safe-area-inset-top));padding-left:calc(16px + env(safe-area-inset-left));padding-right:calc(16px + env(safe-area-inset-right))}
+ #dlg>.d-wrap>.zu,#fdlg>.d-wrap>.zu{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));z-index:4;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+ #dlg .d-body{padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+ #fdlg .d-body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+}

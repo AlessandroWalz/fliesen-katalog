@@ -8,7 +8,7 @@ import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 import * as sprache from './sprachfenster.js';
 
-export const VERSION = '1.10.0';
+export const VERSION = '1.10.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -265,7 +265,7 @@ function serieSeite() {
   const gr = farbGruppen(fl);
   const fmt = [...new Set(fl.flatMap(t => t.fm.filter(fmOk).filter(x => !x.e).map(x => x.f)))];
   const zeile = ({ t, ausf }, allein) => { const b = best(t), n = t.fm.filter(fmOk).filter(x => !x.e).length;
-    return `<button class="fw${allein ? ' allein' : ''}" data-id="${esc(t.id)}"><span class="fw-l"><b>${esc(ausf || ([...new Set(t.fm.map(x => x.ob))].join(', ') || 'Standard').replace(/^./, c => c.toUpperCase()))}</b><span>${n === 1 ? esc(b.f + ' cm') : n + ' Formate'}${t.nr.length ? ` · <span class="nrb">${esc(nrText(t))}</span>` : ''}${vlMarke(t)}</span></span><span class="fw-p"><b>${n > 1 ? 'ab ' : ''}${eur(b.vk)}</b><span>EK ${eur(b.ek)}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>`; };
+    return `<button class="fw${allein ? ' allein' : ''}" data-id="${esc(t.id)}"><span class="fw-l"><b>${esc(ausf || ([...new Set(t.fm.map(x => x.ob))].join(', ') || 'Standard').replace(/^./, c => c.toUpperCase()))}</b><span>${n === 1 ? esc(b.f + ' cm') : n + ' Formate'}${t.nr.length ? ` · <span class="nrb">${esc(nrText(t))}</span>` : ''}${vlMarke(t)}</span></span><span class="fw-p"><b>${n > 1 ? 'ab ' : ''}${eur(b.vk)}</b><span class="ek">EK ${eur(b.ek)}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>`; };
   $('inhalt').innerHTML = `<ol class="schritte">
     <li class="ok"><button id="z-start"><i>✓</i><span><small>Hersteller</small>${esc(h)}</span></button></li>
     <li class="ok"><button id="z-serien"><i>✓</i><span><small>Serie</small>${esc(s)}</span></button></li>
@@ -408,7 +408,7 @@ function detail(id) {
   ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'gross')}</button>` : ''}
   <div class="d-formate"><div class="d-tabelle"><div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format"${x.img ? ' class="mit-teil"' : ''}>${x.img ? `<button class="t-bild" data-gross="${esc(t.id)}" data-i="${j}" aria-label="Bild ${esc(x.typ || '')} groß">${bildTag('teil/' + x.img, 1, x.typ || '')}</button>` : ''}${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table></div>${t.img ? `<figure class="d-bild"><button data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'hoch')}</button><figcaption>Originalbild ${esc(t.h)} · antippen für Vollbild</figcaption></figure>` : ''}</div>
-  <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
+  <p class="netto ek" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
   <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-kb">Kundenblatt</button>${imMuster(t) && !vl.fuer(t.id) ? '<button class="knopf" id="d-vl">Muster verleihen</button>' : ''}${imMuster(t) && !vl.fuer(t.id) ? '<button class="knopf leise" id="d-raus">Aus der Ausstellung nehmen</button>' : ''}<button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p><div id="d-vlform"></div></div></div></div>`;
   $('dlg').dataset.id = id;
   $('dlg').classList.toggle('mit-bild', !!t.img);
