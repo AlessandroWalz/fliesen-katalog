@@ -67,7 +67,12 @@ function preisOk(x) {
   if (x.e) return isNaN(lo) && isNaN(hi); // Preisfilter gilt für m²-Preise
   return (isNaN(lo) || x.vk >= lo) && (isNaN(hi) || x.vk <= hi);
 }
+// Schalter „Nur mit Muster in der Ausstellung“ (je Gerät gemerkt)
+let nurMuster = localStorage.getItem('nurMuster') === '1';
+const imMuster = t => t.nr.length > 0;
+const TT = () => nurMuster ? T.filter(imMuster) : T;
 function passt(t, ohne) {
+  if (nurMuster && !imMuster(t)) return false;
   const w = suchWoerter();
   if (w.length && !w.every(x => t._q.includes(' ' + x))) return false;
   for (const [k] of FAC) {
@@ -209,14 +214,14 @@ function uebersicht() {
   const q = $('q').value.trim();
   if (q || !ohnePreis() || alleZeigen) return false;
   if (nurSel() ) {
-    const hs = [...new Set(T.map(t => t.h))].sort((a, b) => hRang(a) - hRang(b) || a.localeCompare(b));
-    $('inhalt').innerHTML = `<h1>Hersteller</h1><div class="kacheln hkacheln">${hs.map(h => { const ts = T.filter(t => t.h === h);
+    const hs = [...new Set(TT().map(t => t.h))].sort((a, b) => hRang(a) - hRang(b) || a.localeCompare(b));
+    $('inhalt').innerHTML = `<h1>Hersteller</h1><div class="kacheln hkacheln">${hs.map(h => { const ts = TT().filter(t => t.h === h);
       return `<div class="hkarte"><button class="kachel" data-h="${esc(h)}">${logo(h)}<b>${esc(h)}</b><span>${kurz(new Set(ts.map(t => t.s)).size)} Serien · ${kurz(ts.length)} Fliesen</span><span>${abPreis(ts)}</span></button>${kontaktBlock(h)}</div>`; }).join('')}</div>
       <p class="m" style="margin-top:18px"><button class="knopf" id="alle">Alle Fliesen anzeigen</button></p>`;
     return true;
   }
   if (nurSel('h') && sel.h.size === 1) {
-    const h = [...sel.h][0], ts = T.filter(t => t.h === h);
+    const h = [...sel.h][0], ts = TT().filter(t => t.h === h);
     const ser = [...new Set(ts.map(t => t.s))].sort((a, b) => a.localeCompare(b, 'de'));
     $('inhalt').innerHTML = `<p class="pfad"><button id="z-start">‹ Alle Hersteller</button></p><h1>${esc(h)}</h1><div class="kacheln">${ser.map(s => { const x = ts.filter(t => t.s === s);
       return `<button class="kachel" data-s="${esc(s)}"><span class="punkte">${x.slice(0, 8).map(t => `<span class="punkt" style="${muster(t)}"></span>`).join('')}</span><b>${esc(s)}</b><span>${kurz(x.length)} ${x.length === 1 ? 'Farbe' : 'Farben'} · ${abPreis(x)}</span></button>`; }).join('')}</div>`;
@@ -305,7 +310,7 @@ function karte(t) {
   return `<button class="karte${t.img ? ' mit-bild' : ''}" data-id="${esc(t.id)}">${t.img ? `<span class="k-bild">${tBild(t, 'klein')}</span>` : ''}<span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : (b.typ ? b.typ + ' ' : '') + b.f + ' cm')}</span>${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}${b.e ? '/' + b.e : ''}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
 }
 
-function zeigen() { anzahl = SEITE; facets(); liste(); }
+function zeigen() { anzahl = SEITE; facets(); liste(); musterZaehlen(); zuletztZeigen(); }
 
 // Menge auf volle Kartons (bzw. Platten) aufrunden
 const aufKarton = (fm, m2) => fm.e === 'Stk' ? Math.max(1, Math.ceil(m2 - 1e-6)) : fm.e ? Math.round(m2 * 100) / 100 : fm.m2krt ? Math.round(Math.ceil(m2 / fm.m2krt - 1e-6) * fm.m2krt * 100) / 100 : Math.round(m2 * 100) / 100;
@@ -329,9 +334,18 @@ function flaechen(t) {
 }
 // ---------- Detail ----------
 const zu = id => `<button class="zu" id="${id}" aria-label="Schließen"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+// Zuletzt angesehen: die letzten 5 Fliesen (je Gerät)
+let zuletzt = JSON.parse(localStorage.getItem('zuletzt') || '[]');
+function zuletztZeigen() {
+  const ts = zuletzt.map(id => T.find(t => t.id === id)).filter(Boolean);
+  $('zuletzt').innerHTML = ts.length ? `<div class="side-kopf">Zuletzt angesehen</div>${ts.map(t => `<button class="zl" data-id="${esc(t.id)}"><span class="zl-b" style="${t.img ? '' : muster(t)}">${tBild(t, 'klein')}</span><span class="zl-t"><b>${esc(t.s)} ${esc(t.n)}</b><span>${esc(t.h)}${t.nr.length ? ' · ' + esc(nrText(t)) : ''}</span></span></button>`).join('')}` : '';
+  bilderLaden($('zuletzt'));
+}
+function musterZaehlen() { const n = T.filter(imMuster).length; $('mu-n').textContent = n.toLocaleString('de-DE'); $('mu').checked = nurMuster; $('mu-zeile').classList.toggle('an', nurMuster); }
 function detail(id) {
   const t = T.find(x => x.id === id);
   if (!t) return;
+  zuletzt = [id, ...zuletzt.filter(x => x !== id)].slice(0, 5); localStorage.setItem('zuletzt', JSON.stringify(zuletzt)); zuletztZeigen();
   const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm.find(x => !x.e) || t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/${t.fm.some(x => !x.e) ? 'm²' : t.fm[0].e}`;
   $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
   ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'gross')}</button>` : ''}
@@ -673,7 +687,7 @@ document.addEventListener('click', async e => {
   if (zid && K) { if (zid === 'alle') alleZeigen = true; else { alleZeigen = false; sel.s.clear(); if (zid === 'z-start') sel.h.clear(); } zeigen(); scrollTo(0, 0); return; }
   const c = e.target.closest('.chip');
   if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
-  const k = e.target.closest('.karte,.fw');
+  const k = e.target.closest('.karte,.fw,.zl');
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
   if (id === 'klapp') { offen.clear(); document.querySelectorAll('#side details').forEach(d => d.open = false); klappText(); return; }
@@ -716,6 +730,7 @@ document.addEventListener('change', async e => {
   }
 });
 ['q', 'pmin', 'pmax'].forEach(i => $(i).addEventListener('input', () => K && zeigen()));
+$('mu').addEventListener('change', e => { nurMuster = e.target.checked; localStorage.setItem('nurMuster', nurMuster ? '1' : '0'); if (K) { zeigen(); scrollTo(0, 0); } });
 $('nrf').addEventListener('submit', e => K && nummernSuche(e));
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
   nrArt = b.dataset.art;
