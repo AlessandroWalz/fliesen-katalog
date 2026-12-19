@@ -53,13 +53,16 @@ if (!process.env.KATALOG) {
   await page.click('.chip[data-k="h"][data-v="Musterhaus"]');
   pruefe(await page.locator('.karte').count() === 2, 'Filter Hersteller');
   pruefe((await page.textContent('details.f[data-k="h"] summary .n')) === 'Musterhaus' && await page.locator('#reset').isVisible(), 'gewählter Wert steht in der Filterzeile');
-  pruefe(await page.locator('#facets2 details.f[data-k="r"]').count() === 1, 'Rutschhemmung unter Weitere Filter');
-  await page.click('details.f[data-k="farbe"] summary'); await page.click('#mehrf > summary');
+  pruefe(await page.locator('#facets2 details.f[data-k="r"]').isVisible(), 'Rutschhemmung direkt sichtbar');
+  await page.click('details.f[data-k="farbe"] summary'); await page.click('#facets2 details.f[data-k="r"] summary');
   pruefe(await page.locator('#klapp').isVisible(), 'Alle zuklappen sichtbar, wenn Gruppen offen');
   await page.click('#klapp'); await page.waitForTimeout(50);
   pruefe(await page.locator('#side details[open]').count() === 0 && await page.locator('#klapp').isHidden(), 'Alle zuklappen schließt alle Gruppen');
   await page.click('#reset');
   pruefe(await page.locator('#side details[open]').count() === 0, 'Zurücksetzen klappt alle Filter zu');
+  await page.click('details.f[data-k="h"] summary'); await page.click('.chip[data-k="h"][data-v="Musterhaus"]'); await page.click('.kachel[data-s], .karte').catch(() => {});
+  await page.click('#logo'); await page.waitForTimeout(100);
+  pruefe(await page.locator('#side details[open]').count() === 0 && await page.locator('#reset').isHidden() && await page.locator('.kachel[data-h]').count() > 0, 'Logo: Startseite, Filter zurückgesetzt und zu');
   pruefe(await page.locator('.dk').count() === 0, 'kein 2-cm-Schild');
   await page.fill('#nr', 'w1'); await page.click('#nrf button');
   pruefe(await page.locator('#dlg[open] h2').textContent() === 'Probe Stein Grau', 'Nummer W1 öffnet die Fliese');

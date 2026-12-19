@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.1';
+export const VERSION = '1.9.2';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -155,7 +155,7 @@ async function bildGross(id, i) {
 }
 const nrText = t => t.nr.map(n => (n.art === 'Terrasse' ? 'T ' : '') + 'Nr. ' + n.nr).join(' · ');
 
-// Hauptfilter oben, selten genutzte unter „Weitere Filter“
+// Alle Filter direkt sichtbar: Hauptfilter, dann Preis, dann die übrigen
 const FAC_HAUPT = ['h', 's', 'farbe', 'f'];
 function facets() {
   const html = ([k, l]) => {
@@ -171,9 +171,6 @@ function facets() {
   $('facets').innerHTML = FAC.filter(([k]) => FAC_HAUPT.includes(k)).map(html).join('');
   const weitere = FAC.filter(([k]) => !FAC_HAUPT.includes(k));
   $('facets2').innerHTML = weitere.map(html).join('');
-  const nw = weitere.reduce((n, [k]) => n + sel[k].size, 0);
-  $('mfn').textContent = nw ? nw + ' gewählt' : ''; $('mfn').classList.toggle('gew', !!nw);
-  if (nw) $('mehrf').open = true;
   const lo = $('pmin').value, hi = $('pmax').value;
   $('pn').textContent = lo || hi ? (lo ? 'ab ' + lo + ' €' : '') + (lo && hi ? ' ' : '') + (hi ? 'bis ' + hi + ' €' : '') : '';
   $('reset').hidden = !(FAC.some(([k]) => sel[k].size) || lo || hi);
@@ -780,6 +777,14 @@ document.addEventListener('change', async e => {
   }
 });
 ['q', 'pmin', 'pmax'].forEach(i => $(i).addEventListener('input', () => K && zeigen()));
+// WALZ-Logo: zur Startseite, alle Filter zurücksetzen und zuklappen
+$('logo').addEventListener('click', () => {
+  $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close();
+  alleZeigen = false; verleihAnsicht = false; nurMuster = false; document.body.classList.remove('aus');
+  offen.clear(); document.querySelectorAll('#side details').forEach(d => d.open = false);
+  FAC.forEach(([x]) => sel[x].clear()); $('q').value = $('pmin').value = $('pmax').value = '';
+  if (K) zeigen(); scrollTo(0, 0); $('inhalt') && ($('inhalt').scrollTop = 0); navAktiv('nav-kat');
+});
 $('mu').addEventListener('change', e => { nurMuster = e.target.checked; verleihAnsicht = false; if (K) { zeigen(); scrollTo(0, 0); } });
 
 $('nrf').addEventListener('submit', e => K && nummernSuche(e));

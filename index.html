@@ -20,7 +20,7 @@
 </head>
 <body>
 <nav class="leiste-nav" aria-label="Bereiche">
- <img class="ln-logo" src="icons/logo-walz-weiss.svg" alt="WALZ">
+ <button class="ln-logo" id="logo" title="Zur Startseite, alle Filter zurücksetzen"><img src="icons/logo-walz-weiss.svg" alt="WALZ"></button>
  <button class="ln an" id="nav-kat"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/></svg><span>Katalog</span></button>
  <button class="ln" id="nav-aus"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18M5 21V8l7-5 7 5v13"/><rect x="8.5" y="11" width="3" height="4" rx=".5"/><rect x="12.5" y="11" width="3" height="4" rx=".5"/><path d="M8.5 18h7"/></svg><span>Ausstellung</span></button>
  <button class="ln" id="nav-nr"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 4 7 20M17 4l-2 16M4 9h17M3 15h17"/></svg><span>Nummer</span></button>
@@ -36,7 +36,7 @@
  <div class="side-kopf">Filter <span class="sk-kn"><button id="klapp" hidden>Alle zuklappen</button><button id="reset" hidden>Zurücksetzen</button></span></div>
  <div id="facets"></div>
  <details class="f" data-k="preis"><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>Preis je m²<span class="n gew" id="pn"></span></summary><div class="preis"><input id="pmin" inputmode="decimal" placeholder="von €" aria-label="Preis von"><span>–</span><input id="pmax" inputmode="decimal" placeholder="bis €" aria-label="Preis bis"></div></details>
- <details class="mehrf" id="mehrf"><summary>Weitere Filter<span class="n" id="mfn"></span><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></summary><div id="facets2"></div></details>
+ <div id="facets2"></div>
  <div id="zuletzt"></div>
  <div class="side-fuss"> <button class="status" id="status">Wird geladen …</button></div>
 </aside>
