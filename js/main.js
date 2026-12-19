@@ -92,17 +92,18 @@ const bild = t => t.bild && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(t.bild) ? `<img
 // hoch = stehende Platte neben den Formaten, gross = ganze Platte für Vollbild und Handy. t.img ist die Bildversion
 // (hochzählen, wenn ein Bild ersetzt wird). Einmal geladen bleiben die Bilder auf dem Gerät (IndexedDB), auch offline.
 const bildUrls = {};
-const bildTag = (t, art) => t.img ? `<img class="fb" data-bild="${art}" data-id="${esc(t.id)}" alt="${esc(t.s + ' ' + t.n)}">` : '';
-async function bildUrl(id, art) {
-  const t = T.find(x => x.id === id), key = art + '/' + id;
-  if (!t?.img) return null;
+// pfad z. B. 'klein/<id>' oder 'teil/<name>' (Formteile wie Sockel, Mosaik), v = Bildversion
+const bildTag = (pfad, v, alt = '') => `<img class="fb" data-pfad="${esc(pfad)}" data-v="${esc(v)}" alt="${esc(alt)}">`;
+const tBild = (t, art) => t.img ? bildTag(art + '/' + t.id, t.img, t.s + ' ' + t.n) : '';
+async function bildUrl(pfad, v) {
+  const key = pfad + '@' + v;
   if (bildUrls[key]) return bildUrls[key];
-  if (K.bildBasis) return (bildUrls[key] = K.bildBasis + key + '.jpg?v=' + t.img);
-  const dk = 'bild:' + key + '@' + t.img;
+  if (K.bildBasis) return (bildUrls[key] = K.bildBasis + pfad + '.jpg?v=' + v);
+  const dk = 'bild:' + key;
   let blob = await db.hole(dk);
   if (!blob) {
     if (!(await od.konto())) return null;
-    const r = await od.holeAusApp('bilder/' + key + '.jpg', '');
+    const r = await od.holeAusApp('bilder/' + pfad + '.jpg', '');
     if (!r.neu) return null;
     blob = r.blob; await db.setze(dk, blob);
   }
@@ -113,17 +114,21 @@ function bilderLaden(wurzel) {
   bildBeob ??= new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
     const im = e.target; bildBeob.unobserve(im);
-    bildUrl(im.dataset.id, im.dataset.bild).then(u => u ? (im.src = u) : im.classList.add('fehlt'), () => im.classList.add('fehlt'));
+    bildUrl(im.dataset.pfad, im.dataset.v).then(u => u ? (im.src = u) : im.classList.add('fehlt'), () => im.classList.add('fehlt'));
   }), { rootMargin: '400px' });
-  wurzel.querySelectorAll('img[data-bild]:not([src])').forEach(im => bildBeob.observe(im));
+  wurzel.querySelectorAll('img[data-pfad]:not([src])').forEach(im => bildBeob.observe(im));
 }
-async function bildGross(id) {
-  // Handy hochkant: stehende Platte füllt den Bildschirm besser als die liegende
-  const t = T.find(x => x.id === id), u = await bildUrl(id, matchMedia('(orientation:portrait) and (max-width:700px)').matches ? 'hoch' : 'gross');
-  if (!t || !u) return;
+// Vollbild: ganze Fliese (id) oder ein Formteil (teil = Name, i = Index im Format)
+async function bildGross(id, i) {
+  const t = T.find(x => x.id === id); if (!t) return;
+  const x = i != null ? t.fm[+i] : null;
+  const u = x ? await bildUrl('teil/' + x.img, 1) : await bildUrl((matchMedia('(orientation:portrait) and (max-width:700px)').matches ? 'hoch/' : 'gross/') + id, t.img);
+  if (!u) return;
   let d = $('bdlg');
   if (!d) { d = document.createElement('dialog'); d.id = 'bdlg'; document.body.append(d); d.addEventListener('click', () => d.close()); }
-  d.innerHTML = `${zu('bzu')}<img src="${u}" alt="${esc(t.s + ' ' + t.n)}"><p>${esc(t.h + ' · ' + t.s + ' ' + t.n)}<span>Originalbild des Herstellers. Die Farbe kann je nach Bildschirm abweichen.</span></p>`;
+  const titel = t.h + ' · ' + t.s + ' ' + t.n + (x ? ' · ' + (x.typ || '') + ' ' + x.f : '');
+  d.classList.toggle('teil', !!x);
+  d.innerHTML = `${zu('bzu')}<img src="${u}" alt="${esc(titel)}"><p>${esc(titel)}<span>${x?.img?.endsWith('sockel') ? 'Darstellung: Streifen aus dem Fliesenbild, kein eigenes Herstellerfoto.' : 'Originalbild des Herstellers. Die Farbe kann je nach Bildschirm abweichen.'}</span></p>`;
   d.showModal();
 }
 const nrText = t => t.nr.map(n => (n.art === 'Terrasse' ? 'T ' : '') + 'Nr. ' + n.nr).join(' · ');
@@ -231,7 +236,7 @@ function gruppen(sicht, alle) {
 
 function karte(t) {
   const b = best(t), f = t.fm.filter(fmOk).filter(x => !x.e || b.e), n = f.length;
-  return `<button class="karte${t.img ? ' mit-bild' : ''}" data-id="${esc(t.id)}">${t.img ? `<span class="k-bild">${bildTag(t, 'klein')}</span>` : ''}<span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : (b.typ ? b.typ + ' ' : '') + b.f + ' cm')}</span>${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}${b.e ? '/' + b.e : ''}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
+  return `<button class="karte${t.img ? ' mit-bild' : ''}" data-id="${esc(t.id)}">${t.img ? `<span class="k-bild">${tBild(t, 'klein')}</span>` : ''}<span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : (b.typ ? b.typ + ' ' : '') + b.f + ' cm')}</span>${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}${b.e ? '/' + b.e : ''}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
 }
 
 function zeigen() { anzahl = SEITE; facets(); liste(); }
@@ -263,9 +268,9 @@ function detail(id) {
   if (!t) return;
   const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm.find(x => !x.e) || t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/m²`;
   $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
-  ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${bildTag(t, 'gross')}</button>` : ''}
+  ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'gross')}</button>` : ''}
   <div class="d-formate"><div class="d-tabelle"><div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
-  <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format">${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table></div>${t.img ? `<figure class="d-bild"><button data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${bildTag(t, 'hoch')}</button><figcaption>Originalbild ${esc(t.h)} · antippen für Vollbild</figcaption></figure>` : ''}</div>
+  <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format"${x.img ? ' class="mit-teil"' : ''}>${x.img ? `<button class="t-bild" data-gross="${esc(t.id)}" data-i="${j}" aria-label="Bild ${esc(x.typ || '')} groß">${bildTag('teil/' + x.img, 1, x.typ || '')}</button>` : ''}${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table></div>${t.img ? `<figure class="d-bild"><button data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'hoch')}</button><figcaption>Originalbild ${esc(t.h)} · antippen für Vollbild</figcaption></figure>` : ''}</div>
   <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
   <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-kb">Kundenblatt</button><button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p></div></div></div>`;
   $('dlg').dataset.id = id;
@@ -656,7 +661,7 @@ document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click'
 $('dlg').addEventListener('click', e => {
   if (e.target === $('dlg') || e.target.closest('#dzu')) { $('dlg').close(); return; }
   const g = e.target.closest('[data-gross]');
-  if (g) { bildGross(g.dataset.gross); return; }
+  if (g) { bildGross(g.dataset.gross, g.dataset.i); return; }
   const a = e.target.closest('.inkorb');
   if (a) {
     const id = $('dlg').dataset.id, i = +a.dataset.i, inp = $('dlg').querySelector(`.mq[data-i="${i}"]`), fm0 = () => T.find(x => x.id === id).fm[i];

@@ -470,3 +470,12 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
  .d-bild{display:none}
  .d-banner{display:block;width:100%;aspect-ratio:3/1;padding:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--border-2);margin:0 0 14px}
 }
+/* Formteile (Sockel, Mosaik …): kleines Bild vor dem Namen, antippen für groß */
+#dlg td.mit-teil{position:relative;padding-left:64px}
+.t-bild{position:absolute;left:4px;top:50%;transform:translateY(-50%);width:50px;height:50px;padding:0;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#fff;cursor:zoom-in}
+.t-bild .fb{object-fit:contain}
+#bdlg.teil{background:#fff}
+#bdlg.teil p{color:#333}
+#bdlg.teil p span{color:#777}
+#bdlg.teil img{padding:24px}
+@media(max-width:700px){#dlg td.mit-teil{grid-column:1/-1;padding-left:62px;min-height:54px}.t-bild{top:2px;transform:none}}
