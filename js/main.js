@@ -535,13 +535,15 @@ async function pdfErstellen() {
   const r = rechnen();
   const nr = kunde.angnr || angebotsNr;
   const blob = angebot.erstelle({ nummer: nr, datum: new Date(), kunde, berater: kunde.berater, a: r.a }, bilder);
-  const name = `Angebot ${nr} ${[kunde.art === 'firma' ? kunde.firmenname : kunde.nachname, kunde.betreff].filter(Boolean).join(' ')}`.replace(/[\\/:*?"<>|]+/g, ' ').trim() + '.pdf';
+  // Dateiname, den der Kunde in WhatsApp/Mail sieht: „Ihr Fliesen-Angebot – Herr Müller (F-20261219-1130).pdf“
+  const fuer = kunde.art === 'firma' ? kunde.firmenname : [kunde.anrede, kunde.titel, kunde.nachname].filter(Boolean).join(' ');
+  const name = `Ihr Fliesen-Angebot${fuer ? ' – ' + fuer : ''} (${nr})`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
   const datei = new File([blob], name, { type: 'application/pdf' });
   const url = URL.createObjectURL(blob);
   const teilbar = !!navigator.canShare?.({ files: [datei] });
   msg.innerHTML = `<span class="pdf-fertig">PDF fertig: ${esc(name)}</span><span class="pdf-kn">${teilbar ? '<button class="knopf an" id="teilen">Senden (WhatsApp, Mail …)</button>' : ''}<a class="knopf${teilbar ? '' : ' an'}" href="${url}" download="${esc(name)}">PDF speichern</a><a class="knopf" href="${url}" target="_blank" rel="noopener">Ansehen</a></span><span id="odmsg"></span>`;
   msg.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  $('teilen')?.addEventListener('click', () => navigator.share({ files: [datei], title: name }).catch(() => {}));
+  $('teilen')?.addEventListener('click', () => navigator.share({ files: [datei], title: name.replace(/\.pdf$/, '') }).catch(() => {}));
   if (await od.konto()) {
     $('odmsg').textContent = 'Wird in OneDrive abgelegt …';
     try { await od.angebotSpeichern(name, blob); $('odmsg').textContent = 'In OneDrive unter „MW Fliesen-Angebote“ gespeichert.'; }
