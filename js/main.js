@@ -8,7 +8,7 @@ import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 import * as sprache from './sprachfenster.js';
 
-export const VERSION = '1.11.0';
+export const VERSION = '1.11.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -643,11 +643,19 @@ function vorbereiten(kat) {
   K = kat;
   T = kat.fliesen;
   ALT = new Map(T.flatMap(t => (t.alt || []).map(a => [a.id, { t, ab: a.ab }])));
+  for (const t of T) t.n = ohneSerie(t);
   for (const t of T) { t._kz = [...new Set([...(t.kz || []), ...(t.h === 'Mirage' ? kuerzel(t) : [])])]; t._kz.forEach(k => /\d/.test(k) && KZ_VOR.add(k.slice(0, 2).toLowerCase())); }
   for (const t of T) t._q = ' ' + such([t.h, t.s, t.n, t.farbe, t.optik, t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese', ...t.nr.map(n => n.nr), ...t._kz,
     ...t.fm.flatMap(x => [x.code, x.f, nennFormat(x.f), x.st + 'mm', x.ob, x.r, artFm(x), x.typ])].join(' ')) + ' ';
   nummernAnwenden();
   altUmstellen();
+}
+// Farbname ohne doppelten Seriennamen: „Astra Astra Brume“ → „Astra Brume“, „Next Next Brick“ → „Next Brick“ (id bleibt)
+const nurBuchst = x => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+function ohneSerie(t) {
+  const w = t.n.split(' '), s = nurBuchst(t.s);
+  for (let k = 1; k < w.length; k++) if (nurBuchst(w.slice(0, k).join('')) === s) return w.slice(k).join(' ');
+  return t.n;
 }
 // Zusammengelegte Fliesen (z. B. Ariostea-Outdoor jetzt unter der Serie): alte ids auf die neue Fliese umstellen
 let ALT = new Map();          // alte id -> { t, ab }  (ab = Index des ersten übernommenen Formats)
