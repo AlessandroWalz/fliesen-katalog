@@ -1,6 +1,7 @@
 // Fliesen-Katalog Marmor-Walz: Oberfläche (Suche, Filter, Nummernsuche, Detail, Warenkorb, Angebot).
 import * as db from './db.js';
 import * as od from './onedrive.js';
+import { bildLeser } from './bildpaket.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
@@ -95,6 +96,21 @@ const bildUrls = {};
 // pfad z. B. 'klein/<id>' oder 'teil/<name>' (Formteile wie Sockel, Mosaik), v = Bildversion
 const bildTag = (pfad, v, alt = '') => `<img class="fb" data-pfad="${esc(pfad)}" data-v="${esc(v)}" alt="${esc(alt)}">`;
 const tBild = (t, art) => t.img ? bildTag(art + '/' + t.id, t.img, t.s + ' ' + t.n) : '';
+// Verzeichnis der Bildpakete (App/bilder/index.json), mit eTag auf dem Gerät gemerkt
+let bildIdx;
+async function bildIndex() {
+  if (bildIdx) return bildIdx;
+  const alt = await db.hole('bildindex');
+  try {
+    const r = await od.holeAusApp('bilder/index.json', alt?.etag);
+    if (r.fehlt) return (bildIdx = { pakete: {} });
+    if (!r.neu) return (bildIdx = alt.daten);
+    const daten = JSON.parse(await r.blob.text());
+    await db.setze('bildindex', { etag: r.etag, daten });
+    return (bildIdx = daten);
+  } catch (e) { return alt?.daten || { pakete: {} }; }
+}
+const ausPaket = bildLeser({ index: bildIndex, paketUrl: od.paketUrl });
 async function bildUrl(pfad, v) {
   const key = pfad + '@' + v;
   if (bildUrls[key]) return bildUrls[key];
@@ -103,7 +119,7 @@ async function bildUrl(pfad, v) {
   let blob = await db.hole(dk);
   if (!blob) {
     if (!(await od.konto())) return null;
-    blob = await od.holeBild('bilder/' + pfad + '.jpg');
+    blob = await ausPaket(pfad).catch(() => null) || await od.holeBild('bilder/' + pfad + '.jpg');
     if (!blob) return null;
     if (!pfad.startsWith('gross/')) await db.setze(dk, blob);  // Vollbilder nicht dauerhaft speichern (Platz)
   }

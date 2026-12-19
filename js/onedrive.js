@@ -154,6 +154,18 @@ export async function holeBild(name) {
   } finally { bildLaeuft--; bildWarte.shift()?.(); }
 }
 
+// Direkter Download-Link eines Bildpakets (gilt etwa eine Stunde, daher 45 Minuten zwischengespeichert)
+const paketLinks = {};
+export async function paketUrl(name, neu) {
+  const z = paketLinks[name];
+  if (z && !neu && Date.now() - z.t < 45 * 60e3) return z.u;
+  const basis = await appOrdner();
+  const it = await graph(`${basis}:/bilder/${encodeURIComponent(name)}?$select=id,@microsoft.graph.downloadUrl`, { ok404: true });
+  const u = it?.['@microsoft.graph.downloadUrl'] || null;
+  paketLinks[name] = { u, t: Date.now() };
+  return u;
+}
+
 // Angebots-PDF im eigenen OneDrive ablegen, liefert den Web-Link
 export async function angebotSpeichern(dateiname, blob) {
   const p = `/me/drive/root:/${encodeURIComponent(ANGEBOTE)}/${encodeURIComponent(dateiname)}:/content`;
