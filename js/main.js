@@ -68,8 +68,8 @@ function preisOk(x) {
   if (x.e) return isNaN(lo) && isNaN(hi); // Preisfilter gilt für m²-Preise
   return (isNaN(lo) || x.vk >= lo) && (isNaN(hi) || x.vk <= hi);
 }
-// Schalter „Nur mit Muster in der Ausstellung“ (je Gerät gemerkt)
-let nurMuster = localStorage.getItem('nurMuster') === '1';
+// Bereich „Ausstellung“ (eigener Knopf in der Leiste): nur Fliesen mit Muster in der Ausstellung
+let nurMuster = false;
 const imMuster = t => t.nr.length > 0;
 const TT = () => nurMuster ? T.filter(imMuster) : T;
 function passt(t, ohne) {
@@ -216,7 +216,7 @@ function uebersicht() {
   if (q || !ohnePreis() || alleZeigen) return false;
   if (nurSel() ) {
     const hs = [...new Set(TT().map(t => t.h))].sort((a, b) => hRang(a) - hRang(b) || a.localeCompare(b));
-    $('inhalt').innerHTML = `<h1>Hersteller</h1><div class="kacheln hkacheln">${hs.map(h => { const ts = TT().filter(t => t.h === h);
+    $('inhalt').innerHTML = `${nurMuster ? ausKopf() : '<h1>Hersteller</h1>'}<div class="kacheln hkacheln">${hs.map(h => { const ts = TT().filter(t => t.h === h);
       return `<div class="hkarte"><button class="kachel" data-h="${esc(h)}">${logo(h)}<b>${esc(h)}</b><span>${kurz(new Set(ts.map(t => t.s)).size)} Serien · ${kurz(ts.length)} Fliesen</span><span>${abPreis(ts)}</span></button>${kontaktBlock(h)}</div>`; }).join('')}</div>
       <p class="m" style="margin-top:18px"><button class="knopf" id="alle">Alle Fliesen anzeigen</button></p>`;
     return true;
@@ -343,6 +343,13 @@ function zuletztZeigen() {
   $('zuletzt').innerHTML = ts.length ? `<div class="side-kopf">Zuletzt angesehen</div>${ts.map(t => `<button class="zl" data-id="${esc(t.id)}"><span class="zl-b" style="${t.img ? '' : muster(t)}">${tBild(t, 'klein')}</span><span class="zl-t"><b>${esc(t.s)} ${esc(t.n)}</b><span>${esc(t.h)}${t.nr.length ? ' · ' + esc(nrText(t)) : ''}</span></span></button>`).join('')}` : '';
   bilderLaden($('zuletzt'));
 }
+// Kopf des Bereichs Ausstellung: Zahl der Muster und verliehene Muster
+function ausKopf() {
+  const n = T.filter(imMuster).length, o = vl.offen().length, u = vl.ueberfaellig().length;
+  return `<h1>Ausstellung</h1><div class="aus-kopf"><div class="aus-z"><b>${n.toLocaleString('de-DE')}</b><span>Fliesen mit Muster in der Ausstellung</span></div><button class="aus-z aus-vl${u ? ' ue' : ''}" id="vl-zeile2"><b>${o}</b><span>${o === 1 ? 'Muster' : 'Muster'} verliehen${u ? ` · <em>${u} überfällig</em>` : ''}</span></button></div><h2 class="aus-h">Hersteller</h2>`;
+}
+// Schalter in der Filterspalte und Knopf „Ausstellung“ in der Leiste zeigen denselben Zustand
+function musterZaehlen() { $('mu-n').textContent = T.filter(imMuster).length.toLocaleString('de-DE'); $('mu').checked = nurMuster; $('mu-zeile').classList.toggle('an', nurMuster); if (!$('fdlg').open) navAktiv(nurMuster ? 'nav-aus' : 'nav-kat'); }
 // ---------- Musterverleih ----------
 let vlGezeigt = false;
 function vlHinweis() { const u = vl.ueberfaellig().length; if (u && !vlGezeigt) { vlGezeigt = true; toast(`${u} verliehene${u === 1 ? 's Muster ist' : ' Muster sind'} überfällig`); } }
@@ -376,7 +383,7 @@ async function vlAktion(fn, id) {
   try { await fn(); toast('Gespeichert'); } catch (e) { toast(e.message); return; }
   vlZeile(); if ($('dlg').open) detail(id); if (K) liste();
 }
-function musterZaehlen() { const n = T.filter(imMuster).length; $('mu-n').textContent = n.toLocaleString('de-DE'); $('mu').checked = nurMuster; $('mu-zeile').classList.toggle('an', nurMuster); }
+
 function detail(id) {
   const t = T.find(x => x.id === id);
   if (!t) return;
@@ -725,7 +732,7 @@ document.addEventListener('click', async e => {
   if (zid && K) { if (zid === 'alle') alleZeigen = true; else { alleZeigen = false; sel.s.clear(); if (zid === 'z-start') sel.h.clear(); } zeigen(); scrollTo(0, 0); return; }
   const c = e.target.closest('.chip');
   if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
-  if (e.target.closest('#vl-zeile') && K) { verleihAnsicht = true; document.body.classList.remove('fo'); liste(); scrollTo(0, 0); return; }
+  if (e.target.closest('#vl-zeile,#vl-zeile2') && K) { verleihAnsicht = true; document.body.classList.remove('fo'); liste(); scrollTo(0, 0); return; }
   if (e.target.closest('#vl-weg')) { verleihAnsicht = false; zeigen(); return; }
   const k = e.target.closest('.karte,.fw,.zl,.vl-row');
   if (k) { detail(k.dataset.id); return; }
@@ -750,7 +757,7 @@ document.addEventListener('click', async e => {
   else if (id === 'e-lt0') { lieferTarif = null; await db.setze('liefertarif', null); toast('Lieferpreise zurückgesetzt'); einstellungen(); }
   else if (id === 'e-save') { od.setzeKonfig({ clientId: $('e-cid').value, mandant: $('e-man').value, ordnerLink: $('e-link').value }); toast('Gespeichert'); einstellungen(); if (!K) leerseite(); }
   else if (id === 'ezu') $('edlg').close();
-  else if (id === 'nav-kat') { $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close(); alleZeigen = false; sel.s.clear(); sel.h.clear(); zeigen(); scrollTo(0, 0); navAktiv(id); }
+  else if (id === 'nav-kat' || id === 'nav-aus') { $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close(); alleZeigen = false; verleihAnsicht = false; nurMuster = id === 'nav-aus'; document.body.classList.toggle('aus', nurMuster); sel.s.clear(); sel.h.clear(); zeigen(); scrollTo(0, 0); navAktiv(id); }
   else if (id === 'nav-nr') { document.body.classList.add('fo'); $('nr').focus(); }
   else if (id === 'nav-ang') { $('fr-auf').click(); }
   else if (id === 'nav-einst') einstellungen();
@@ -770,7 +777,8 @@ document.addEventListener('change', async e => {
   }
 });
 ['q', 'pmin', 'pmax'].forEach(i => $(i).addEventListener('input', () => K && zeigen()));
-$('mu').addEventListener('change', e => { nurMuster = e.target.checked; localStorage.setItem('nurMuster', nurMuster ? '1' : '0'); if (K) { zeigen(); scrollTo(0, 0); } });
+$('mu').addEventListener('change', e => { nurMuster = e.target.checked; verleihAnsicht = false; if (K) { zeigen(); scrollTo(0, 0); } });
+
 $('nrf').addEventListener('submit', e => K && nummernSuche(e));
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
   nrArt = b.dataset.art;
