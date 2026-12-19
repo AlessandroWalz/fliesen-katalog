@@ -149,8 +149,10 @@ async function bildGross(id, i) {
 }
 const nrText = t => t.nr.map(n => (n.art === 'Terrasse' ? 'T ' : '') + 'Nr. ' + n.nr).join(' · ');
 
+// Hauptfilter oben, selten genutzte unter „Weitere Filter“
+const FAC_HAUPT = ['h', 's', 'farbe', 'f'];
 function facets() {
-  $('facets').innerHTML = FAC.map(([k, l]) => {
+  const html = ([k, l]) => {
     const cnt = {};
     for (const t of T) if (passt(t, k)) new Set(werte(t, k)).forEach(v => cnt[v] = (cnt[v] || 0) + 1);
     const alle = [...new Set(T.flatMap(t => werte(t, k)))];
@@ -158,8 +160,17 @@ function facets() {
     alle.sort((a, b) => num ? (parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')) || a.localeCompare(b)) : a.localeCompare(b, 'de'));
     const zeigen = alle.filter(v => cnt[v] || sel[k].has(v));
     const viele = zeigen.length > 40 && !sel[k].size;
-    return `<details class="f" data-k="${k}" ${offen.has(k) ? 'open' : ''}><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>${l}<span class="n">${sel[k].size ? sel[k].size + ' gewählt' : zeigen.length}</span></summary><div class="opts">${(viele ? zeigen.filter(v => cnt[v] >= 1).slice(0, 60) : zeigen).map(v => `<button class="chip ${sel[k].has(v) ? 'an' : ''}" data-k="${k}" data-v="${esc(v)}">${k === 'farbe' ? `<span class="sw" style="background:${COL[v] || '#888'}"></span>` : ''}${esc(v)} <span class="z">${cnt[v] || 0}</span></button>`).join('')}${viele ? '<span class="z" style="padding:8px">… Suche nutzen, um weiter einzugrenzen</span>' : ''}</div></details>`;
-  }).join('');
+    return `<details class="f" data-k="${k}" ${offen.has(k) ? 'open' : ''}><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>${l}<span class="n${sel[k].size ? ' gew' : ''}">${sel[k].size ? esc([...sel[k]].join(', ')) : ''}</span></summary><div class="opts">${(viele ? zeigen.filter(v => cnt[v] >= 1).slice(0, 60) : zeigen).map(v => `<button class="chip ${sel[k].has(v) ? 'an' : ''}" data-k="${k}" data-v="${esc(v)}">${k === 'farbe' ? `<span class="sw" style="background:${COL[v] || '#888'}"></span>` : ''}${esc(v)} <span class="z">${cnt[v] || 0}</span></button>`).join('')}${viele ? '<span class="z" style="padding:8px">… Suche nutzen, um weiter einzugrenzen</span>' : ''}</div></details>`;
+  };
+  $('facets').innerHTML = FAC.filter(([k]) => FAC_HAUPT.includes(k)).map(html).join('');
+  const weitere = FAC.filter(([k]) => !FAC_HAUPT.includes(k));
+  $('facets2').innerHTML = weitere.map(html).join('');
+  const nw = weitere.reduce((n, [k]) => n + sel[k].size, 0);
+  $('mfn').textContent = nw ? nw + ' gewählt' : ''; $('mfn').classList.toggle('gew', !!nw);
+  if (nw) $('mehrf').open = true;
+  const lo = $('pmin').value, hi = $('pmax').value;
+  $('pn').textContent = lo || hi ? (lo ? 'ab ' + lo + ' €' : '') + (lo && hi ? ' ' : '') + (hi ? 'bis ' + hi + ' €' : '') : '';
+  $('reset').hidden = !(FAC.some(([k]) => sel[k].size) || lo || hi);
 }
 
 // günstigstes Format: m²-Ware vor Stückartikeln
@@ -709,7 +720,7 @@ document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click'
   nrArt = b.dataset.art;
   document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('an', x === b));
   $('nr').placeholder = nrArt === 'Fliese' ? 'z. B. W12' : 'z. B. 7';
-  $('nrmsg').textContent = nrArt === 'Fliese' ? 'Wand W…, Ständer S…, Ausstellung z. B. 11 F' : 'Nummer der Terrassenplatte';
+  $('nr').placeholder = nrArt === 'Fliese' ? 'W12, S3 oder 11 F' : 'Nr. der Terrassenplatte'; $('nrmsg').textContent = '';
   $('nr').focus();
 }));
 

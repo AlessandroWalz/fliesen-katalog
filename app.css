@@ -519,3 +519,27 @@ body.kunde .leiste-nav,body.kunde .side,body.kunde .kopf{display:none!important}
 .fw-p{display:flex;flex-direction:column;align-items:flex-end;white-space:nowrap}
 .fw-p b{font-size:16px}
 @media(max-width:700px){.farben{grid-template-columns:1fr;gap:12px}.schritte li.spaeter{display:none}.schritte li+li::before{width:12px;margin:0 2px}.schritte button,.schritte li>span{padding:4px 10px 4px 4px;font-size:14px}.schritte i{width:24px;height:24px;font-size:12px}.schritte{flex-wrap:nowrap}.schritte small{display:none}.schritte .jetzt small{display:none}.schritte .jetzt span{white-space:nowrap}.schritte li:not(.jetzt) button span{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.schritte button,.schritte li>span{font-size:13.5px;gap:6px;padding:4px 10px 4px 4px}.s-frage{font-size:19px}}
+
+/* Filterspalte aufgeräumt (1.8.0) */
+.nr-box{padding:12px;margin:4px 0 6px}
+.nr-kopf{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.nr-kopf .lbl{margin:0 0 0 2px}
+.nr-kopf .seg{display:flex;gap:0;background:var(--surface);border:1px solid var(--input-border);border-radius:8px;padding:2px}
+.nr-kopf .seg button{height:28px;padding:0 10px;border:0;border-radius:6px;font-size:12.5px;background:none}
+.nr-kopf .seg button.an{background:var(--primary-soft);color:var(--primary);box-shadow:inset 0 0 0 1px var(--primary)}
+.nr-msg:empty{display:none}
+.side-kopf{padding:18px 2px 6px 8px;min-height:40px}
+#facets details.f,#facets2 details.f,details.f[data-k="preis"]{border-bottom:1px solid var(--border-2);border-radius:0}
+details.f summary .n{max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:600}
+.mehrf{margin-top:14px}
+.mehrf>summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 8px;border-radius:8px;cursor:pointer;color:var(--muted);font-size:13px;font-weight:600}
+.mehrf>summary::-webkit-details-marker{display:none}
+.mehrf>summary:hover{background:var(--surface-2)}
+.mehrf>summary .n{margin-left:auto}
+.mehrf>summary .pf{width:16px;height:16px;transition:transform .15s}
+.mehrf[open]>summary .pf{transform:rotate(180deg)}
+.side-fuss{margin-top:22px}
+.side-fuss .status{border:0;background:none;color:var(--muted);padding:4px 8px;font-size:12px;text-align:left;width:auto}
+.side-fuss .status.warn{color:var(--warning)}
+.nr-in input::placeholder{text-transform:none;font-weight:500}

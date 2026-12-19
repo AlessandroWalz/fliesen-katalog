@@ -29,12 +29,12 @@
 </nav>
 <aside class="side" id="side" aria-label="Suche und Filter">
  <div class="side-oben"><b>Suche &amp; Filter</b><button class="knopf nur-schmal" id="zu-f">Fertig</button></div>
- <div class="nr-box"><p class="lbl">Ausstellungs-Nummer</p><div class="seg" role="group" aria-label="Art"><button class="an" data-art="Fliese">Fliese</button><button data-art="Terrasse">Terrassenplatte</button></div><form class="nr-in" id="nrf"><input id="nr" placeholder="z. B. W12" autocomplete="off" enterkeyhint="search" aria-label="Nummer"><button>Los</button></form><p class="nr-msg" id="nrmsg">Wand W…, Ständer S…, Ausstellung z. B. 11 F</p></div>
- <div class="side-kopf">Filter <span class="sk-kn"><button id="klapp">Alle zuklappen</button><button id="reset">Zurücksetzen</button></span></div>
+ <div class="nr-box"><div class="nr-kopf"><p class="lbl">Ausstellungs-Nr.</p><div class="seg" role="group" aria-label="Art"><button class="an" data-art="Fliese">Fliese</button><button data-art="Terrasse">Terrasse</button></div></div><form class="nr-in" id="nrf"><input id="nr" placeholder="W12, S3 oder 11 F" autocomplete="off" enterkeyhint="search" aria-label="Nummer"><button>Los</button></form><p class="nr-msg" id="nrmsg"></p></div>
+ <div class="side-kopf">Filter <button id="reset" hidden>Zurücksetzen</button></div>
  <div id="facets"></div>
- <div class="side-kopf">Preis VK brutto je m²</div>
- <div class="preis"><input id="pmin" inputmode="decimal" placeholder="von €" aria-label="Preis von"><span>–</span><input id="pmax" inputmode="decimal" placeholder="bis €" aria-label="Preis bis"></div>
- <button class="status" id="status">Wird geladen …</button>
+ <details class="f" data-k="preis"><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>Preis je m²<span class="n gew" id="pn"></span></summary><div class="preis"><input id="pmin" inputmode="decimal" placeholder="von €" aria-label="Preis von"><span>–</span><input id="pmax" inputmode="decimal" placeholder="bis €" aria-label="Preis bis"></div></details>
+ <details class="mehrf" id="mehrf"><summary>Weitere Filter<span class="n" id="mfn"></span><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></summary><div id="facets2"></div></details>
+ <div class="side-fuss"> <button class="status" id="status">Wird geladen …</button></div>
 </aside>
 <main class="main" id="main">
  <div class="kopf">

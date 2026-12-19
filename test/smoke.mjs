@@ -48,13 +48,12 @@ if (!process.env.KATALOG) {
   await page.fill('#q', 'eiche'); await page.waitForTimeout(50);
   pruefe(await page.locator('.karte').count() === 1, 'Suche "eiche" findet 1 Fliese');
   await page.fill('#q', '');
-  pruefe(await page.locator('details.f[open]').count() === 0 && (await page.textContent('#klapp')) === 'Alle aufklappen', 'Filter beim Öffnen zugeklappt');
-  await page.click('#klapp');
-  pruefe(await page.locator('details.f:not([open])').count() === 0, 'Filter alle aufklappen');
+  pruefe(await page.locator('details.f[open]').count() === 0 && await page.locator('#reset').isHidden(), 'Filter beim Öffnen zugeklappt, Zurücksetzen versteckt');
+  await page.click('details.f[data-k="h"] summary');
   await page.click('.chip[data-k="h"][data-v="Musterhaus"]');
   pruefe(await page.locator('.karte').count() === 2, 'Filter Hersteller');
-  await page.click('#klapp');
-  pruefe(await page.locator('details.f[open]').count() === 0 && (await page.textContent('#klapp')) === 'Alle aufklappen', 'Filter alle zuklappen');
+  pruefe((await page.textContent('details.f[data-k="h"] summary .n')) === 'Musterhaus' && await page.locator('#reset').isVisible(), 'gewählter Wert steht in der Filterzeile');
+  pruefe(await page.locator('#facets2 details.f[data-k="r"]').count() === 1, 'Rutschhemmung unter Weitere Filter');
   await page.click('#reset');
   pruefe(await page.locator('.dk').count() === 0, 'kein 2-cm-Schild');
   await page.fill('#nr', 'w1'); await page.click('#nrf button');
