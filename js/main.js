@@ -175,14 +175,16 @@ async function kontakteLaden() {
 let alleZeigen = false;
 const nurSel = (...k) => FAC.every(([x]) => k.includes(x) || !sel[x].size);
 const ohnePreis = () => !$('pmin').value && !$('pmax').value;
-const abPreis = ts => Math.min(...ts.map(t => best(t)?.vk ?? Infinity));
+// "ab"-Preis: nur m²-Ware vergleichen; Serien nur mit Stückartikeln zeigen den Stückpreis
+const abPreis = ts => { const b = ts.map(best).filter(Boolean), m = b.filter(x => !x.e), l = (m.length ? m : b).sort((x, y) => x.vk - y.vk)[0];
+  return l ? `ab ${eur(l.vk)}/${l.e || 'm²'}` : ''; };
 function uebersicht() {
   const q = $('q').value.trim();
   if (q || !ohnePreis() || alleZeigen) return false;
   if (nurSel() ) {
     const hs = [...new Set(T.map(t => t.h))].sort((a, b) => hRang(a) - hRang(b) || a.localeCompare(b));
     $('inhalt').innerHTML = `<h1>Hersteller</h1><div class="kacheln hkacheln">${hs.map(h => { const ts = T.filter(t => t.h === h);
-      return `<div class="hkarte"><button class="kachel" data-h="${esc(h)}">${logo(h)}<b>${esc(h)}</b><span>${kurz(new Set(ts.map(t => t.s)).size)} Serien · ${kurz(ts.length)} Fliesen</span><span>ab ${eur(abPreis(ts))}/m²</span></button>${kontaktBlock(h)}</div>`; }).join('')}</div>
+      return `<div class="hkarte"><button class="kachel" data-h="${esc(h)}">${logo(h)}<b>${esc(h)}</b><span>${kurz(new Set(ts.map(t => t.s)).size)} Serien · ${kurz(ts.length)} Fliesen</span><span>${abPreis(ts)}</span></button>${kontaktBlock(h)}</div>`; }).join('')}</div>
       <p class="m" style="margin-top:18px"><button class="knopf" id="alle">Alle Fliesen anzeigen</button></p>`;
     return true;
   }
@@ -190,7 +192,7 @@ function uebersicht() {
     const h = [...sel.h][0], ts = T.filter(t => t.h === h);
     const ser = [...new Set(ts.map(t => t.s))].sort((a, b) => a.localeCompare(b, 'de'));
     $('inhalt').innerHTML = `<p class="pfad"><button id="z-start">‹ Alle Hersteller</button></p><h1>${esc(h)}</h1><div class="kacheln">${ser.map(s => { const x = ts.filter(t => t.s === s);
-      return `<button class="kachel" data-s="${esc(s)}"><span class="punkte">${x.slice(0, 8).map(t => `<span class="punkt" style="${muster(t)}"></span>`).join('')}</span><b>${esc(s)}</b><span>${kurz(x.length)} ${x.length === 1 ? 'Farbe' : 'Farben'} · ab ${eur(abPreis(x))}/m²</span></button>`; }).join('')}</div>`;
+      return `<button class="kachel" data-s="${esc(s)}"><span class="punkte">${x.slice(0, 8).map(t => `<span class="punkt" style="${muster(t)}"></span>`).join('')}</span><b>${esc(s)}</b><span>${kurz(x.length)} ${x.length === 1 ? 'Farbe' : 'Farben'} · ${abPreis(x)}</span></button>`; }).join('')}</div>`;
     return true;
   }
   return false;
@@ -266,7 +268,7 @@ const zu = id => `<button class="zu" id="${id}" aria-label="Schließen"><svg cla
 function detail(id) {
   const t = T.find(x => x.id === id);
   if (!t) return;
-  const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm.find(x => !x.e) || t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/m²`;
+  const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm.find(x => !x.e) || t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/${t.fm.some(x => !x.e) ? 'm²' : t.fm[0].e}`;
   $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
   ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'gross')}</button>` : ''}
   <div class="d-formate"><div class="d-tabelle"><div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
