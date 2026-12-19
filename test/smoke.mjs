@@ -199,6 +199,15 @@ pruefe(fehler.length === 0, 'keine Skriptfehler ' + (fehler.join(' | ') || ''));
   if (await page.locator('.fk2-kopf[data-id]').count()) { await page.locator('.fk2-kopf[data-id]').first().click(); await page.waitForTimeout(200); pruefe(await page.locator('#dlg[open]').count() === 1, 'Farbkarte: Klick aufs Bild öffnet die Fliese'); }
   else pruefe(false, 'Farbkarte gefunden');
 }
+{ // EK im Warenkorb ausblenden
+  await page.goto(url); await page.waitForSelector('.kachel[data-h]');
+  await page.click('#fr-auf'); await page.waitForTimeout(200);
+  if (await page.locator('#fdlg .fpos').count()) {
+    await page.click('#fdlg .ek-t2'); await page.waitForTimeout(100);
+    pruefe(!(await page.locator('#fdlg th.ekc').first().isVisible()) && !(await page.locator('#fdlg .fsum .ek').first().isVisible()) && await page.locator('#o-fa').isVisible() && (await page.textContent('#ek-t')) === 'EK ausgeblendet', 'EK im Warenkorb ausblendbar (Spalten + Fracht-EK, Fracht ins Angebot bleibt)');
+    await page.click('#fdlg .ek-t2');
+  } else pruefe(false, 'Warenkorb für EK-Test gefüllt');
+}
 await browser.close(); server.close();
 console.log(`${ok} ok, ${nok} Fehler`);
 process.exit(nok ? 1 : 0);

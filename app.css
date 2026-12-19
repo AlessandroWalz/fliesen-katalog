@@ -657,3 +657,5 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .fk .warn{color:var(--warning);font-weight:600}
 /* Farbkarte: Bild und Name klickbar (Wunsch 19.12.) */
 .fk2-kopf[data-id]{cursor:pointer}.fk2-kopf[data-id]:hover b{text-decoration:underline;text-underline-offset:3px}.fk2-kopf[data-id]:hover img{filter:brightness(1.06)}
+/* EK-Schalter im Fenster „Angebot erstellen“ */
+.fk-titel{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-right:48px}.fk-titel h2{margin-right:auto}.fk-titel .ek-t2{min-height:36px;padding:6px 14px;font-size:14px}
