@@ -643,7 +643,8 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .papier.klein .blatt:not(.a4){width:700px;font-size:12.5px}
 
 /* Angebotsvorschau: gleiche Zeichenbefehle wie das PDF */
-.papier .blatt.a4 .bt{position:absolute;white-space:pre;font-family:Helvetica,Arial,sans-serif}
+.papier .blatt.a4{-webkit-text-size-adjust:none;text-size-adjust:none}
+.papier .blatt.a4 .bt{position:absolute;white-space:pre;font-family:Helvetica,Arial,sans-serif;max-height:999em}
 .papier .blatt.a4 .bt.f{font-weight:700}
 .papier .blatt.a4 .bl{position:absolute;background:#000}
 .papier .blatt.a4 .bband{position:absolute;left:0;top:0;width:100%;background:#3d3d3d}
