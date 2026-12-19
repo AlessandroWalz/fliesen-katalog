@@ -165,10 +165,16 @@ if (!process.env.KATALOG) {
   pruefe((await page.textContent('#dlg h2')).includes(t0.n) && !page.url().includes('#artikel'), 'QR-Link öffnet die Fliese direkt');
   const pdfGroesse = async () => { const h = await page.getAttribute('#d-qrmsg a[download]', 'href'); return page.evaluate(async h => (await (await fetch(h)).arrayBuffer()).byteLength, h); };
   if (t0.nr.length) {
-    await page.click('#d-qr'); await page.waitForSelector('#d-qrmsg a[download]');
+    await page.click('#d-qr');
+    if (new Set(t0.fm.filter(x => !x.e).map(x => x.st + '|' + x.ob)).size > 1) {
+      await page.waitForSelector('#d-qrmsg [data-ausf]');
+      pruefe(true, 'QR-Etikett fragt nach der Ausführung (Stärke + Oberfläche)');
+      await page.click('#d-qrmsg [data-ausf]');
+    }
+    await page.waitForSelector('#d-qrmsg a[download]');
     const g1 = await pdfGroesse();
     pruefe(g1 > 1500 && (await page.textContent('#d-qrmsg')).includes('Nummer ' + t0.nr[0].nr), 'QR-Etikett DYMO als PDF mit Nummer (' + g1 + ' Byte)');
-    await page.click('#d-kb'); await page.waitForFunction(() => document.querySelector('#d-qrmsg')?.textContent.includes('Kundenblatt'));
+    await page.click('#d-kb'); if (await page.locator('#d-qrmsg [data-ausf]').count()) await page.click('#d-qrmsg [data-ausf]'); await page.waitForFunction(() => document.querySelector('#d-qrmsg')?.textContent.includes('Kundenblatt'));
     const g2 = await pdfGroesse();
     pruefe(g2 > 3000, 'Kundenblatt als PDF (' + g2 + ' Byte)');
   }

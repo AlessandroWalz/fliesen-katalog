@@ -320,9 +320,14 @@ function gruppen(sicht, alle) {
   return out.join('');
 }
 
+// Ausstellungs-Nummer gilt für eine Ausführung (Stärke + Oberfläche, beim QR-Etikett gewählt).
+// Ohne gewählte Ausführung: Fliesen-Nummer = Innenfliese, Terrassen-Nummer = 2/3-cm-Platte.
+const ausfPasst = (n, x) => x.st === n.st && (!n.ob || x.ob === n.ob);
+const nrPasst = (t, n, x) => !x.e && (n.st && t.fm.some(y => !y.e && ausfPasst(n, y)) ? ausfPasst(n, x) : (n.art === 'Terrasse') === (x.st >= 18));
+const ausfText = n => n.st ? mm(n.st) + (n.ob ? ' ' + n.ob : '') : '';
 function karte(t) {
-  const b = best(t), f = t.fm.filter(fmOk).filter(x => !x.e || b.e), n = f.length;
-  return `<button class="karte${t.img ? ' mit-bild' : ''}" data-id="${esc(t.id)}">${t.img ? `<span class="k-bild">${tBild(t, 'klein')}</span>` : ''}<span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : (b.typ ? b.typ + ' ' : '') + b.f + ' cm')}</span>${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}${vlMarke(t)}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}${b.e ? '/' + b.e : ''}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
+  const b = best(t), f = t.fm.filter(fmOk).filter(x => !x.e || b.e), n = f.length, nrs = t.nr.filter(z => f.some(x => nrPasst(t, z, x)));
+  return `<button class="karte${t.img ? ' mit-bild' : ''}" data-id="${esc(t.id)}">${t.img ? `<span class="k-bild">${tBild(t, 'klein')}</span>` : ''}<span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : (b.typ ? b.typ + ' ' : '') + b.f + ' cm')}</span>${nrs.length ? `<span class="nrb">${esc(nrText({ nr: nrs }))}</span>` : ''}${vlMarke(t)}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}${b.e ? '/' + b.e : ''}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
 }
 
 function zeigen() { anzahl = SEITE; facets(); liste(); musterZaehlen(); zuletztZeigen(); vlZeile(); }
@@ -406,7 +411,7 @@ function detail(id) {
   if (!t) return;
   zuletzt = [id, ...zuletzt.filter(x => x !== id)].slice(0, 5); localStorage.setItem('zuletzt', JSON.stringify(zuletzt)); zuletztZeigen();
   const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm.find(x => !x.e) || t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/${t.fm.some(x => !x.e) ? 'm²' : t.fm[0].e}`;
-  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}${korbKnopf()}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>${vlKurz(t)}
+  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}${korbKnopf()}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung ' + t.nr.map(n => '<b>' + esc(n.nr) + '</b>' + (ausfText(n) ? ' (' + esc(ausfText(n)) + ')' : '')).join(', ') : ''}</p>${vlKurz(t)}
   ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'gross')}</button>` : ''}
   <div class="d-formate"><div class="d-tabelle"><div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format"${x.img ? ' class="mit-teil"' : ''}>${x.img ? `<button class="t-bild" data-gross="${esc(t.id)}" data-i="${j}" aria-label="Bild ${esc(x.typ || '')} groß">${bildTag('teil/' + x.img, 1, x.typ || '')}</button>` : ''}${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table></div>${t.img ? `<figure class="d-bild"><button data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'hoch')}</button><figcaption>Originalbild ${esc(t.h)} · antippen für Vollbild</figcaption></figure>` : ''}</div>
@@ -730,32 +735,53 @@ window.addEventListener('hashchange', async () => { linkMerken(); if (K) linkOef
 // ---------- Eigene Nummern (neue Fliesen ohne Ausstellungs-Nummer bekommen eine Zahl ab 1001) ----------
 let nummern = {};           // id -> Nummer, Datei nummern.json im OneDrive-Ordner App
 const ERSTE_NR = 1001;
+let ausfListe = [];         // [{ nr, id, st, ob }]: Nummer -> genaue Ausführung (Feld "ausfuehrung" in nummern.json)
 function nummernAnwenden() {
   for (const t of T) {
     const n = nummern[t.id] || (t.alt || []).map(a => nummern[a.id]).find(Boolean);
     if (n && !t.nr.some(x => x.nr === n)) { t.nr.push({ nr: n, art: t.art === 'Terrasse' ? 'Terrasse' : 'Fliese', neu: true }); t._q += such(n) + ' '; }
   }
+  for (const a of ausfListe) {
+    const t = T.find(x => x.id === neuId(a.id)); if (!t) continue;
+    let z = t.nr.find(x => x.nr === a.nr);
+    if (!z) { z = { nr: a.nr, neu: true }; t.nr.push(z); t._q += such(a.nr) + ' '; }
+    Object.assign(z, { st: a.st, ob: a.ob || '', art: a.st >= 18 ? 'Terrasse' : 'Fliese' });
+  }
 }
+const nummernDatei = (num, liste) => JSON.stringify({ hinweis: 'Von der App vergebene Nummern (id der Fliese -> Nummer) und die beim QR-Etikett gewählte Ausführung je Nummer. Nicht von Hand ändern.', nummern: num, ausfuehrung: liste }, null, 1);
 async function nummernLaden(immer = false) {
   const r = await od.holeAusApp('nummern.json', immer ? '' : ((await db.hole('nummernEtag')) || ''));
   if (r.fehlt) return '';
-  if (r.neu) { nummern = JSON.parse(await r.blob.text()).nummern || {}; await db.setze('nummern', nummern); await db.setze('nummernEtag', r.etag); nummernAnwenden(); }
+  if (r.neu) { const j = JSON.parse(await r.blob.text()); nummern = j.nummern || {}; ausfListe = j.ausfuehrung || []; await db.setze('nummern', nummern); await db.setze('ausfListe', ausfListe); await db.setze('nummernEtag', r.etag); nummernAnwenden(); }
   return r.etag;
 }
 // Nummer für die Fliese: bestehende Ausstellungs-Nummer, sonst neue Zahl vergeben und in OneDrive speichern
-async function nummerFuer(t) {
-  if (t.nr.length) return t.nr[0].nr;
-  if (!(await od.konto())) throw new Error('Für eine neue Nummer bitte anmelden.');
+// a = gewählte Ausführung { st, ob }: Nummer dieser Ausführung, sonst eine noch nicht festgelegte Nummer der Farbe, sonst neue Zahl
+async function nummerFuer(t, a) {
+  const fest = a && t.nr.find(n => n.st === a.st && (n.ob || '') === (a.ob || ''));
+  if (fest) return fest.nr;
+  const ohne = a ? t.nr.filter(n => !n.st && (n.art === 'Terrasse') === (a.st >= 18)) : t.nr;
+  if (!a && ohne.length) return ohne[0].nr;
+  if (!(await od.konto())) {
+    if (ohne.length) { toast('Nicht angemeldet: Ausführung wird nicht gespeichert.'); return ohne[0].nr; }
+    throw new Error('Für eine neue Nummer bitte anmelden.');
+  }
   for (let versuch = 0; versuch < 3; versuch++) {
     const etag = await nummernLaden(true);
-    if (nummern[t.id]) return nummern[t.id];
-    const max = Math.max(ERSTE_NR - 1, ...Object.values(nummern).map(Number).filter(n => n > 0));
-    const neu = { ...nummern, [t.id]: String(max + 1) };
+    const schon = a && ausfListe.find(x => neuId(x.id) === t.id && x.st === a.st && (x.ob || '') === (a.ob || ''));
+    if (schon) return schon.nr;
+    if (!a && nummern[t.id]) return nummern[t.id];
+    const alleNr = [...Object.values(nummern), ...ausfListe.map(x => x.nr)].map(Number).filter(n => n > 0);
+    const nr = ohne.length ? ohne[0].nr : (!a ? null : String(Math.max(ERSTE_NR - 1, ...alleNr) + 1));
+    const num = !a ? { ...nummern, [t.id]: String(Math.max(ERSTE_NR - 1, ...alleNr) + 1) } : nummern;
+    const liste = a ? [...ausfListe.filter(x => x.nr !== nr), { nr, id: t.id, st: a.st, ob: a.ob || '' }] : ausfListe;
     try {
-      const e = await od.speichereInApp('nummern.json', JSON.stringify({ hinweis: 'Von der App vergebene Nummern (id der Fliese -> Nummer). Nicht von Hand ändern.', nummern: neu }, null, 1), etag);
-      nummern = neu; await db.setze('nummern', nummern); await db.setze('nummernEtag', e); nummernAnwenden();
-      toast('Neue Nummer ' + nummern[t.id] + ' vergeben');
-      return nummern[t.id];
+      const e = await od.speichereInApp('nummern.json', nummernDatei(num, liste), etag);
+      const neuVergeben = a ? !ohne.length : true;
+      nummern = num; ausfListe = liste; await db.setze('nummern', nummern); await db.setze('ausfListe', ausfListe); await db.setze('nummernEtag', e); nummernAnwenden();
+      const ergebnis = a ? nr : nummern[t.id];
+      toast((neuVergeben ? 'Neue Nummer ' : 'Nummer ') + ergebnis + (a ? ' für ' + ausfText(a) : '') + (neuVergeben ? ' vergeben' : ' festgelegt'));
+      return ergebnis;
     } catch (e) {
       if (e.status === 412 || e.status === 409) continue;   // gleichzeitig vergeben: neu lesen und nochmal
       if (e.status === 403 || e.status === 401) throw new Error('Neue Nummern kann nur vergeben, wer im Ordner App schreiben darf (Alessandro).');
@@ -764,15 +790,23 @@ async function nummerFuer(t) {
   }
   throw new Error('Nummer konnte nicht vergeben werden, bitte nochmal versuchen.');
 }
-async function etikettErstellen(id, art) {
+// Ausführungen einer Farbe: jede Stärke + Oberfläche einmal (ohne Zubehör)
+const ausfuehrungen = t => [...new Map(t.fm.filter(x => !x.e).map(x => [x.st + '|' + x.ob, { st: x.st, ob: x.ob || '' }])).values()].sort((a, b) => a.st - b.st || a.ob.localeCompare(b.ob));
+async function etikettErstellen(id, art, wahl) {
   const t = T.find(x => x.id === id), msg = $('d-qrmsg');
   if (!t) return;
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
+  const af = ausfuehrungen(t);
+  if (!wahl && af.length > 1) {   // erst fragen, welche Ausführung in der Ausstellung hängt
+    msg.innerHTML = `<span class="ausf-frage">Welche Ausführung hängt in der Ausstellung?</span><span class="ausf-wahl">${af.map((a, i) => { const n = t.nr.find(z => z.st === a.st && (z.ob || '') === a.ob); return `<button class="chip${n ? ' an' : ''}" data-ausf="${i}" data-art="${art}">${esc(ausfText(a))}${n ? ' · ' + esc(n.nr) : ''}</button>`; }).join('')}</span>`;
+    return;
+  }
+  const a = wahl || (af.length === 1 ? af[0] : null);
   let nr;
-  const hatteNr = t.nr.length > 0;
-  try { msg.textContent = hatteNr ? '' : 'Neue Nummer wird vergeben …'; nr = await nummerFuer(t); }
+  const hatteNr = t.nr.length > 0, vorher = JSON.stringify(t.nr);
+  try { msg.textContent = hatteNr ? '' : 'Neue Nummer wird vergeben …'; nr = await nummerFuer(t, a); }
   catch (e) { msg.textContent = e.message; return; }
-  if (!hatteNr) detail(id);  // neue Nummer gleich oben anzeigen
+  if (JSON.stringify(t.nr) !== vorher) detail(id);  // neue Nummer / Ausführung gleich oben anzeigen
   if (art === 'qr' && vl.istRaus(id)) vl.wiederAufnehmen(id).then(() => { toast('Wieder in der Ausstellung'); zeigen(); if ($('dlg').open && $('dlg').dataset.id === id) { const m = $('d-qrmsg').innerHTML; detail(id); $('d-qrmsg').innerHTML = m; } }).catch(() => {});  // neues Etikett = Muster hängt wieder
   const blob = art === 'kb' ? await etikett.kundenblatt(t, nr) : etikett.dymo([{ t, nr }]);
   const name = (art === 'kb' ? 'Kundenblatt Nr. ' : 'QR-Etikett Nr. ') + nr.replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf';
@@ -793,6 +827,7 @@ async function start() {
   if (kt && !kunde.berater) kunde.berater = (kt.name || '').split('||')[0].trim();  // „Alessandro Walz || Marmor-Walz GmbH“ → Name
   bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
   nummern = (await db.hole('nummern')) || {};
+  ausfListe = (await db.hole('ausfListe')) || [];
   kontakte = (await db.hole('kontakte')) || {};
   await vl.ausCache(); await vl.rausAusCache();
   const kat = await db.hole('katalog');
@@ -899,6 +934,8 @@ $('dlg').addEventListener('click', e => {
     angebotsNr = ''; korbSpeichern();
   }
   if (e.target.closest('#d-qr')) etikettErstellen($('dlg').dataset.id, 'qr');
+  const aw = e.target.closest('[data-ausf]');
+  if (aw) { const id = $('dlg').dataset.id, t = T.find(x => x.id === id); etikettErstellen(id, aw.dataset.art, ausfuehrungen(t)[+aw.dataset.ausf]); }
   if (e.target.closest('#d-kb')) etikettErstellen($('dlg').dataset.id, 'kb');
   if (e.target.closest('#d-vl')) { const t = T.find(x => x.id === $('dlg').dataset.id); $('d-vlform').innerHTML = vlForm(t); $('d-vlform').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('vl-form').kunde.focus(); }
   if (e.target.closest('#vl-ab')) $('d-vlform').innerHTML = '';
