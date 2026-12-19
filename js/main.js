@@ -6,7 +6,7 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
