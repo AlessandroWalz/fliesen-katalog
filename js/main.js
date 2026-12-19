@@ -6,8 +6,9 @@ import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
+import * as sprache from './sprachfenster.js';
 
-export const VERSION = '1.9.8';
+export const VERSION = '1.10.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -480,7 +481,7 @@ function korbZeigen() {
   korbStufe = opt.schritt;
   const r = rechnen(), s = opt.schritt;
   const ohneEk = document.body.classList.contains('ohne-ek');
-  const kopf = `<div class="fk-titel"><h2>Angebot erstellen</h2><button class="knopf ek-t2${ohneEk ? ' an' : ''}" title="EK, Aufschlag, Marge und Fracht-EK ausblenden, z. B. wenn ein Kunde mitschaut">${ohneEk ? 'EK ausgeblendet' : 'EK sichtbar'}</button></div><div class="steps">${STEPS.map((n, i) => `<button data-step="${i}" class="${i === s ? 'an' : ''}" ${i > 0 && !korb.length ? 'disabled' : ''}>${i + 1}. ${n}</button>`).join('')}</div>`;
+  const kopf = `<div class="fk-titel"><h2>Angebot erstellen</h2><button class="knopf sp-knopf" id="sp-auf2" title="Angebot per Sprache">${MIK_SVG}Per Sprache</button><button class="knopf ek-t2${ohneEk ? ' an' : ''}" title="EK, Aufschlag, Marge und Fracht-EK ausblenden, z. B. wenn ein Kunde mitschaut">${ohneEk ? 'EK ausgeblendet' : 'EK sichtbar'}</button></div><div class="steps">${STEPS.map((n, i) => `<button data-step="${i}" class="${i === s ? 'an' : ''}" ${i > 0 && !korb.length ? 'disabled' : ''}>${i + 1}. ${n}</button>`).join('')}</div>`;
   let inhalt = '';
   if (s === 0) {
     inhalt = r.pos.length ? `<table class="fpos"><thead><tr><th>Fliese</th><th class="r">Menge</th><th class="r ekc">EK netto</th><th class="r ekc">Aufschlag €</th><th class="r ekc">Marge</th><th class="r">VK netto</th><th class="r">VK brutto</th><th class="r">Summe brutto</th></tr></thead><tbody>${r.pos.map((p, n) => { const auf = p.vkn - p.fm.ek; return `<tr><td class="pn"><button class="add weg" data-weg="${n}" title="Entfernen" aria-label="Entfernen">✕</button><b class="fn">${esc(p.t.s)} ${esc(p.t.n)}</b><input class="raum" data-raum="${n}" value="${esc(p.raum || '')}" placeholder="Raum, z. B. Bad" aria-label="Raum"><span class="u">${esc(p.t.h)} · ${p.fm.typ ? esc(p.fm.typ) + ' ' : ''}${esc(p.fm.f)}${p.fm.st ? ' · ' + mm(p.fm.st) : ''}${p.t.nr.length ? ' · ' + esc(nrText(p.t)) : ''}${p.fm.ab === 'Vetschau' ? ' · ab Vetschau' : ''}</span><span class="u">${p.fm.e ? (p.fm.m2krt ? `Karton = ${menge(p.fm.m2krt)} ${p.fm.e}` : '') : p.fm.m2krt ? `${kartons(p.fm, p.m2)} ${einheit(p.fm)}${kartons(p.fm, p.m2) === 1 ? '' : (p.fm.platte ? 'n' : 's')} à ${String(p.fm.m2krt).replace('.', ',')} m²` : 'Kartongröße fehlt, nicht gerundet'}</span></td>${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${p.m2}" data-n="${n}" aria-label="Menge in ${ein(p.fm)}">`, ein(p.fm), 'Menge', 'r')}${zelle(eur(p.fm.ek), 'je ' + ein(p.fm), 'EK netto', 'r ekc')}${zelle(`<input type="number" step="0.01" inputmode="decimal" value="${Math.round(auf * 100) / 100}" data-auf="${n}" aria-label="Aufschlag in Euro je ${ein(p.fm)}">`, `${p.fm.ek ? kurz(Math.round(auf / p.fm.ek * 1000) / 10) : 0} % auf EK`, 'Aufschlag €', 'r ekc')}${zelle(`<input type="number" step="1" inputmode="decimal" value="${p.vkn ? Math.round(auf / p.vkn * 1000) / 10 : 0}" data-marge="${n}" aria-label="Marge in Prozent">`, '% vom VK', 'Marge', 'r ekc')}${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${Math.round(p.vkn * 100) / 100}" data-vkn="${n}" aria-label="VK netto je ${ein(p.fm)}" class="${p.frei && p.vkb == null ? 'frei' : ''}">`, 'netto je ' + ein(p.fm), 'VK netto', 'r')}${zelle(`<input type="number" min="0" step="0.01" inputmode="decimal" value="${Math.round(p.vk * 100) / 100}" data-vkb="${n}" aria-label="VK brutto je ${ein(p.fm)}" class="${p.vkb != null ? 'frei' : ''}">`, 'brutto je ' + ein(p.fm), 'VK brutto', 'r')}${zelle(`<b>${eur(p.sum)}</b>`, `${eur(Math.round(p.m2 * Math.round(p.vkn * 100)) / 100)} netto</span><span class="u">${p.frei ? `<button class="liste" data-liste="${n}">Liste ${eur(p.fm.vk)}</button>` : 'Listenpreis'}`, 'Summe brutto', 'r')}</tr>`; }).join('')}</tbody></table>
@@ -491,7 +492,7 @@ function korbZeigen() {
     <div class="fsum"><div class="tot"><span>Angebotssumme brutto</span><span>${eur(r.ges)}</span></div><p class="m tot-netto">${eur(r.a.netto)} netto</p><p class="m" style="margin:4px 0 0">${kurz(r.m2)} m²${r.zub ? ` + ${r.zub} Zubehör-Position${r.zub === 1 ? '' : 'en'}` : ''}${opt.frMit ? `, darin Fracht ${eur(r.frNetto)} netto` : ''}${r.lf && !r.lf.ep ? `, darin Lieferung ${eur(r.lf.betrag)} netto` : ''}${r.lf?.ep ? ` · Lieferung ${eur(r.lf.betrag)} als Eventualposition` : ''}</p>
     <table class="ertrag ek"><tbody><tr><td>EK Ware netto</td><td class="r">${eur(r.ekWare)}</td></tr><tr><td>EK Fracht und Verpackung netto</td><td class="r">${eur(r.fr.summe)}</td></tr><tr class="sum"><td>EK gesamt netto</td><td class="r">${eur(r.ek)}</td></tr><tr class="sum gewinn"><td>Ertrag netto (Angebot netto − EK)</td><td class="r">${eur(r.a.netto - r.ek)} · ${r.a.netto ? kurz(Math.round((r.a.netto - r.ek) / r.a.netto * 1000) / 10) : 0} %</td></tr></tbody></table></div>
     <div class="d-fuss"><button class="knopf an" data-step="1">Weiter zu den Kundendaten</button><button class="knopf" id="leeren">Warenkorb leeren</button></div>`
-      : '<p class="leer" style="margin:24px auto">Der Warenkorb ist leer. Öffne eine Fliese, trag die m² ein und tippe auf „In den Warenkorb“.</p>';
+      : '<p class="leer" style="margin:24px auto">Der Warenkorb ist leer. Tippe oben auf „Per Sprache“ oder öffne eine Fliese, trag die m² ein und tippe auf „In den Warenkorb“.</p>';
   } else if (s === 1) {
     const f = (k, l, typ = 'text', w = '', extra = '') => `<label class="fk ${w}"><span>${l}</span><input data-k="${k}" type="${typ}" value="${esc(kunde[k])}" ${extra}></label>`;
     const fa = kunde.art === 'firma', anr = fa ? ['', 'Herr', 'Frau'] : ['Herr', 'Frau', 'Familie'];
@@ -506,6 +507,26 @@ function korbZeigen() {
 }
 
 let angebotsNr = '';
+// Angebot per Sprache: Ergebnis aus sprachfenster.js in Warenkorb, Kunde und Lieferart übernehmen
+const MIK_SVG = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function spracheOeffnen() {
+  if (!K) return;
+  sprache.oeffnen({ fliesen: () => T, aufKarton, korbAnzahl: () => korb.length, nummer: t => t.nr?.[0]?.nr || '',
+    uebernehmen(erg, leeren) {
+      if (leeren) { korb = []; opt.frNetto = null; opt.mengeKunde = null; }
+      for (const p of erg.pos) {
+        const fm = T.find(x => x.id === p.id).fm[p.i], k = korb.find(x => x.id === p.id && x.i === p.i);
+        if (k) k.m2 = aufKarton(fm, k.m2 + p.menge); else korb.push({ id: p.id, i: p.i, m2: aufKarton(fm, p.menge) });
+      }
+      const kd = erg.kunde;
+      if (kd.nachname || kd.firmenname) kunde = { ...KUNDE_LEER, berater: kunde.berater, ...Object.fromEntries(Object.entries(kd).filter(([, v]) => v != null && v !== '')) };
+      if (kunde.art === 'firma' && kunde.anrede === 'Familie') kunde.anrede = '';
+      if (erg.lief) opt.lief = erg.lief;
+      angebotsNr = ''; korbSpeichern();
+      opt.schritt = 0; $('fdlg').showModal(); korbZeigen();
+      toast(`${erg.pos.length} Position${erg.pos.length === 1 ? '' : 'en'} übernommen${kd.nachname || kd.firmenname ? ', Kunde eingetragen' : ''}`);
+    } });
+}
 // Vorschau = dieselben Seiten wie das PDF (angebot.seiten), maßstabsgetreu in cqw gesetzt
 function vorschau(r) {
   angebotsNr = angebotsNr || nummer();
@@ -774,7 +795,7 @@ document.addEventListener('click', async e => {
   const zid = e.target.closest('#z-start,#z-serien,#alle')?.id;
   if (zid && K) { if (zid === 'alle') alleZeigen = true; else { alleZeigen = false; sel.s.clear(); if (zid === 'z-start') sel.h.clear(); } zeigen(); scrollTo(0, 0); return; }
   const c = e.target.closest('.chip');
-  if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
+  if (c && K && c.dataset.k) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
   if (e.target.closest('#vl-zeile,#vl-zeile2') && K) { verleihAnsicht = true; document.body.classList.remove('fo'); liste(); scrollTo(0, 0); return; }
   if (e.target.closest('#vl-weg')) { verleihAnsicht = false; zeigen(); return; }
   const k = e.target.closest('.karte,.fw,.zl,.vl-row,.fk2-kopf[data-id]');  // ganze Farbkarte (Bild + Name) öffnet die erste Ausführung
@@ -787,6 +808,7 @@ document.addEventListener('click', async e => {
   else if (id === 'auf-f') document.body.classList.add('fo');
   else if (id === 'zu-f') document.body.classList.remove('fo');
   else if (id === 'ek-t') ekUmschalten();
+  else if (id === 'sp-auf' || id === 'sp-auf3') spracheOeffnen();
   else if (id === 'fr-auf') { if (!K) return; opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
   else if (id === 'status') { (await od.konto()) ? abgleich(true) : einstellungen(); }
   else if (id === 'l-an' || id === 'e-an') od.anmelden();
@@ -883,6 +905,7 @@ $('fdlg').addEventListener('click', e => {
   if (st && !st.disabled) { opt.schritt = +st.dataset.step; korbZeigen(); $('fdlg').querySelector('.d-body').scrollTop = 0; return; }
   if (e.target.closest('#leeren')) { korb = []; opt.frNetto = null; opt.mengeKunde = null; angebotsNr = ''; korbSpeichern(); korbZeigen(); }
   if (e.target.closest('#pdf')) pdfErstellen();
+  if (e.target.closest('#sp-auf2')) { $('fdlg').close(); spracheOeffnen(); }
 });
 $('fdlg').addEventListener('change', async e => {
   const g = e.target;
