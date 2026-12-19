@@ -41,14 +41,21 @@ export function anschrift(k) {
 export const beraterName = s => String(s || '').split('||')[0].trim();
 export const ortOhnePlz = s => String(s || '').replace(/^\s*(D-)?\d{5}\s*/, '').trim();
 
+// Bezeichnung im Angebot: 'offiziell' = Hersteller, Serie und Originalname (wie bisher),
+// 'nummer' = nur unsere Ausstellungsnummer und der Farbname (ohne Hersteller und Serie, Wunsch Alessandro 19.12.)
+export function nrBezeichnung(t) {
+  const n = (t.nr || [])[0];
+  if (!n) return '';
+  return (n.art === 'Terrasse' || t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese') + ' Nr. ' + n.nr;
+}
 // Beschreibung einer Fliese wie in der Warenwirtschaft
-function beschreibung(p) {
+function beschreibung(p, bez = 'offiziell') {
   const fm = p.fm, f = String(fm.f).replace(/×/g, 'x'), st = fm.st ? String(fm.st).replace('.', ',') + ' mm stark' : '';
   // Name ohne Oberfläche und Kante, die stehen in eigener Zeile (wie in der Warenwirtschaft)
   const rett = /\b(rettificat[oa]|rett\.?|rektifiziert)\b/i.test(p.t.n);
   const name = p.t.n.split(/\s+/).filter(w => !/^(rettificat[oa]|rett\.?|rektifiziert)$/i.test(w) && w.toLowerCase() !== String(fm.ob || '').toLowerCase()).join(' ') || p.t.n;
   const z = [fm.e ? (fm.typ || 'Zubehör') : fm.st >= 18 ? 'Feinsteinzeug-Terrassenplatten' : 'Feinsteinzeug-Fliesen',
-    `Serie/Art: ${p.t.h} ${p.t.s} ${name}`, `Format: ${f} cm${st ? ', ' + st : ''}`];
+    bez === 'nummer' ? [nrBezeichnung(p.t), 'Farbe: ' + name].filter(Boolean).join(', ') : `Serie/Art: ${p.t.h} ${p.t.s} ${name}`, `Format: ${f} cm${st ? ', ' + st : ''}`];
   const ob = [fm.ob ? 'Oberfläche: ' + fm.ob : '', rett ? 'Kanten: rektifiziert' : '', fm.r ? 'Rutschhemmung: ' + fm.r : ''].filter(Boolean).join(', ');
   if (ob) z.push(ob);
   if (fm.m2krt) {
@@ -67,10 +74,11 @@ function beschreibung(p) {
 export function aufbau(r, o, kunde) {
   const zeilen = [], abholung = o.lief === 'abholung', ort = ortOhnePlz(kunde.ort);
   let nr = 0, netto = 0, raum = null;
-  const pos = (menge, einheit, text, preis, ep = false) => {
+  const bez = o.bez === 'nummer' ? 'nummer' : 'offiziell', ohneNr = [];
+  const pos = (menge, einheit, text, preis, ep = false, bild = null) => {
     const summe = rund(menge * preis);
     if (!ep) netto += summe;
-    zeilen.push({ art: 'pos', nr: ++nr, menge, einheit, text, preis, summe, ep });
+    zeilen.push({ art: 'pos', nr: ++nr, menge, einheit, text, preis, summe, ep, bild });
   };
   zeilen.push({ art: 'kopf', text: abholung ? 'Abholung in Bornheim von:' : `Lieferung${ort ? ' nach ' + ort : ''} bis Bordsteinkante:`, stil: 'u' });
   // Gruppenüberschrift wie „Frachtkosten“: Raum (Bad, Küche …), sonst „Fliesen“
@@ -79,7 +87,8 @@ export function aufbau(r, o, kunde) {
     const rm = (p.raum || '').trim();
     if (rm && rm !== raum) zeilen.push({ art: 'kopf', text: rm, stil: 'b' });
     raum = rm || raum;
-    pos(p.m2, p.fm.e || 'm²', beschreibung(p), rund(p.vkn));
+    if (bez === 'nummer' && !nrBezeichnung(p.t) && !ohneNr.includes(p.t.id)) ohneNr.push(p.t.id);
+    pos(p.m2, p.fm.e || 'm²', beschreibung(p, bez), rund(p.vkn), false, { id: p.t.id, v: p.t.img || 0 });
   }
   const fracht = o.frMit && r.frNetto > 0, lief = !abholung && r.lfNetto > 0, ep = abholung && r.lfNetto > 0;
   if (fracht || lief) zeilen.push({ art: 'kopf', text: 'Frachtkosten', stil: 'b' });
@@ -88,7 +97,7 @@ export function aufbau(r, o, kunde) {
   if (ep) { zeilen.push({ art: 'ep' }); pos(1, 'psch', [`Lieferung${ort ? ' nach ' + ort : ''}`, 'bis Bordsteinkante'], r.lfNetto, true); }
   netto = rund(netto);
   const mwst = rund(netto * MWST_SATZ);
-  return { zeilen, netto, mwst, ende: rund(netto + mwst), abholung, kg: r.fr?.kg || 0, mengeKunde: o.mengeKunde === true };
+  return { zeilen, netto, mwst, ende: rund(netto + mwst), abholung, kg: r.fr?.kg || 0, mengeKunde: o.mengeKunde === true, bez, ohneNr, bildblatt: o.bildblatt !== false };
 }
 
 export const ZAHLUNG = ['50% Anzahlung innerhalb 8 Tagen nach Auftragsvergabe;', 'Restbetrag bei Lieferung bzw. Abholung in bar oder per EC-Karte.'];
@@ -201,6 +210,25 @@ export function seiten(daten, bilder) {
   for (const [t, f] of bz) { if (t) text(t, LINKS, y, { fett: f }); y += t ? 11 : 13; }
   y += 12; linie(LINKS, y, 492, 0.5); y += 11;
   text('Ort, Datum', LINKS, y); text('Unterschrift Auftraggeber', 248, y);
+
+  // ---------- Bilderblatt: je Fliesen-Position ein Bild, darüber Pos.-Nr. und Bezeichnung wie im Angebot (3 × 2 je Seite) ----------
+  const fl = a.bildblatt ? a.zeilen.filter(z => z.art === 'pos' && z.bild) : [];
+  const SP = 3, ZE = 2, LUECKE = 16, W = (RECHTS + 2 - LINKS - LUECKE * (SP - 1)) / SP, TZ = 4, TS = 10, ZH = 14 + TZ * TS + W + 22;
+  fl.forEach((z, i) => {
+    if (i % (SP * ZE) === 0) {
+      blaetter.push([]); seite++; rahmen();
+      adresse.slice(0, 2).forEach((zz, j) => text(zz, LINKS + 13, 164 + j * 11));
+      text('Angebotsnummer  : ' + daten.nummer, INFO_X, 164); text('Seite ' + seite, INFO_X, 177);
+      text(fl.length > 1 ? 'Ihre ausgewählten Fliesen' : 'Ihre ausgewählte Fliese', LINKS, 236, { fett: true, size: 11 });
+    }
+    const x = LINKS + (i % SP) * (W + LUECKE), y0 = 258 + (Math.floor(i / SP) % ZE) * ZH;
+    text('Pos. ' + z.nr, x, y0, { fett: true, size: 9 });
+    // Bezeichnung wie im Angebot, ohne Warengruppe und Packungsangabe, höchstens TZ Zeilen
+    let tz = z.text.slice(1).filter(t => !/^\(1 (Pack|Platte)/.test(t)).flatMap(t => umbrechen(t, W, 8.5));
+    if (tz.length > TZ) tz = [...tz.slice(0, TZ - 1), tz[TZ - 1].replace(/.{0,2}$/, '…')];
+    tz.forEach((t, j) => text(t, x, y0 + 12 + j * TS, { size: 8.5 }));
+    op({ t: 'bild', id: z.bild.id, v: z.bild.v, x, y: y0 + 14 + TZ * TS - 6, w: W, h: W });
+  });
   return blaetter;
 }
 export const BLATT = { B, H, KOPF_H, FUSS_H };
@@ -214,6 +242,11 @@ export function erstelle(daten, bilder) {
       if (o.t === 'kopf') doc.addImage(bilder.kopf, 'JPEG', 0, 0, B, KOPF_H, 'kopf', 'FAST');
       else if (o.t === 'fuss') doc.addImage(bilder.fuss, 'JPEG', 0, H - FUSS_H, B, FUSS_H, 'fuss', 'FAST');
       else if (o.t === 'band') { doc.setFillColor(61, 61, 61); doc.rect(0, 0, B, 70, 'F'); }
+      else if (o.t === 'bild') {
+        const d = bilder?.fliesen?.[o.id];
+        if (d) doc.addImage(d, 'JPEG', o.x, o.y, o.w, o.h, 'f-' + o.id, 'FAST');
+        else { doc.setFillColor(238, 238, 238); doc.rect(o.x, o.y, o.w, o.h, 'F'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(140); doc.text('Bild folgt', o.x + o.w / 2, o.y + o.h / 2, { align: 'center' }); }
+      }
       else if (o.t === 'linie') { doc.setDrawColor(0); doc.setLineWidth(o.w); doc.line(o.x1, o.y, o.x2, o.y); }
       else { doc.setFont('helvetica', o.fett ? 'bold' : 'normal'); doc.setFontSize(o.size); doc.setTextColor(o.farbe); doc.text(o.s, o.x, o.y, o.rechts ? { align: 'right' } : undefined); }
     }

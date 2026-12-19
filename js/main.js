@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.5';
+export const VERSION = '1.9.6';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -38,7 +38,8 @@ const offen = new Set();   // Filtergruppen beim Öffnen zugeklappt
 let anzahl = SEITE, nrArt = 'Fliese';
 let korb = [];             // [{ id, i, m2 }]
 const opt = { zeit: false, avis: false, frMit: true, frNetto: null, schritt: 0, treibstoff: null,
-  lief: 'lieferung', lfManuell: false, lfBetrag: null, lfOrt: '', km: null };  // Lieferung zum Kunden bis Bordsteinkante oder Abholung
+  lief: 'lieferung', lfManuell: false, lfBetrag: null, lfOrt: '', km: null,
+  bez: localStorage.getItem('angBez') === 'nummer' ? 'nummer' : 'offiziell', bildblatt: localStorage.getItem('angBild') !== '0' };  // Bezeichnung + Bilderblatt je Gerät gemerkt  // Lieferung zum Kunden bis Bordsteinkante oder Abholung
 // Automatische Lieferpreise (Gewicht + km) erst einschalten, wenn eigene Preise feststehen (Entscheidung 18.12.)
 const AUTO_LIEFERUNG = false;
 let lieferTarif = null;    // eigener Tarif (Einstellungen), sonst katalog.fracht.lieferung, sonst Platzhalter
@@ -490,13 +491,13 @@ function korbZeigen() {
   } else if (s === 1) {
     const f = (k, l, typ = 'text', w = '', extra = '') => `<label class="fk ${w}"><span>${l}</span><input data-k="${k}" type="${typ}" value="${esc(kunde[k])}" ${extra}></label>`;
     const fa = kunde.art === 'firma', anr = fa ? ['', 'Herr', 'Frau'] : ['Herr', 'Frau', 'Familie'];
-    inhalt = `<div class="formular"><div class="fk breit"><span>Kunde</span><div class="seg seg2"><label class="${fa ? '' : 'an'}"><input type="radio" name="kart" data-k="art" value="privat" ${fa ? '' : 'checked'}>Privat</label><label class="${fa ? 'an' : ''}"><input type="radio" name="kart" data-k="art" value="firma" ${fa ? 'checked' : ''}>Unternehmen</label></div></div>${fa ? f('firmenname', 'Firmenname', 'text', 'breit') : ''}${fa ? '<p class="fk breit fk-zw">Ansprechpartner (freiwillig)</p>' : ''}<label class="fk"><span>Anrede</span><select data-k="anrede">${anr.map(a => `<option value="${a}" ${a === (kunde.anrede || '') ? 'selected' : ''}>${a || '–'}</option>`).join('')}</select></label>${f('titel', 'Titel', 'text', '', 'placeholder="z. B. Dr."')}${f('vorname', 'Vorname')}${f('nachname', 'Nachname')}${f('strasse', 'Straße, Hausnummer', 'text', 'breit')}<div class="fk breit fk-plz">${f('plz', 'PLZ', 'text', '', 'inputmode="numeric" maxlength="5"')}${f('ort', 'Ort')}</div>${f('telefon', 'Telefon', 'tel')}${f('email', 'E-Mail', 'email')}<p class="fk breit fk-zw">Angebot</p>${f('betreff', 'Referenz / Bauvorhaben', 'text', 'breit')}${f('ueberschrift', 'Überschrift', 'text', 'breit', 'placeholder="Angebot über Feinsteinzeug-Fliesen"')}${f('lieferzeit', 'Lieferzeit', 'text', 'breit', 'placeholder="z. B. ca. Mitte/Ende Januar 2027 (leer = kein Satz)"')}${f('berater', 'Berater (Unterschrift)')}${f('zeichen', 'Zeichen', 'text', '', 'placeholder="z. B. WA"')}<div class="fk breit mkfrage${opt.mengeKunde == null ? ' offen' : ''}"><span>Hat der Kunde die Mengen ermittelt? Bei „Ja“ steht im Angebot: „Dieses Angebot wurde anhand der Maß- bzw. Mengenangaben des Kunden erstellt.“</span><div class="seg seg2"><label class="${opt.mengeKunde === true ? 'an' : ''}"><input type="radio" name="mk" value="ja" ${opt.mengeKunde === true ? 'checked' : ''}>Ja, Mengen vom Kunden</label><label class="${opt.mengeKunde === false ? 'an' : ''}"><input type="radio" name="mk" value="nein" ${opt.mengeKunde === false ? 'checked' : ''}>Nein</label></div></div>${f('angnr', 'Angebotsnummer', 'text', '', `placeholder="${esc(angebotsNr || 'leer = automatisch')}"`)}</div>
+    inhalt = `<div class="formular"><div class="fk breit"><span>Kunde</span><div class="seg seg2"><label class="${fa ? '' : 'an'}"><input type="radio" name="kart" data-k="art" value="privat" ${fa ? '' : 'checked'}>Privat</label><label class="${fa ? 'an' : ''}"><input type="radio" name="kart" data-k="art" value="firma" ${fa ? 'checked' : ''}>Unternehmen</label></div></div>${fa ? f('firmenname', 'Firmenname', 'text', 'breit') : ''}${fa ? '<p class="fk breit fk-zw">Ansprechpartner (freiwillig)</p>' : ''}<label class="fk"><span>Anrede</span><select data-k="anrede">${anr.map(a => `<option value="${a}" ${a === (kunde.anrede || '') ? 'selected' : ''}>${a || '–'}</option>`).join('')}</select></label>${f('titel', 'Titel', 'text', '', 'placeholder="z. B. Dr."')}${f('vorname', 'Vorname')}${f('nachname', 'Nachname')}${f('strasse', 'Straße, Hausnummer', 'text', 'breit')}<div class="fk breit fk-plz">${f('plz', 'PLZ', 'text', '', 'inputmode="numeric" maxlength="5"')}${f('ort', 'Ort')}</div>${f('telefon', 'Telefon', 'tel')}${f('email', 'E-Mail', 'email')}<p class="fk breit fk-zw">Angebot</p>${f('betreff', 'Referenz / Bauvorhaben', 'text', 'breit')}${f('ueberschrift', 'Überschrift', 'text', 'breit', 'placeholder="Angebot über Feinsteinzeug-Fliesen"')}${f('lieferzeit', 'Lieferzeit', 'text', 'breit', 'placeholder="z. B. ca. Mitte/Ende Januar 2027 (leer = kein Satz)"')}${f('berater', 'Berater (Unterschrift)')}${f('zeichen', 'Zeichen', 'text', '', 'placeholder="z. B. WA"')}<div class="fk breit"><span>Bezeichnung der Fliesen im Angebot</span><div class="seg seg2"><label class="${opt.bez === 'offiziell' ? 'an' : ''}"><input type="radio" name="bez" value="offiziell" ${opt.bez === 'offiziell' ? 'checked' : ''}>Offizieller Name</label><label class="${opt.bez === 'nummer' ? 'an' : ''}"><input type="radio" name="bez" value="nummer" ${opt.bez === 'nummer' ? 'checked' : ''}>Unsere Nr. + Farbe</label></div><span class="netto">${opt.bez === 'nummer' ? 'z. B. „Fliese Nr. W12, Farbe: Antracite“, ohne Hersteller und Serie.' : 'z. B. „Serie/Art: Ariostea Ultra Pietre Basaltina Antracite“.'}${opt.bez === 'nummer' && r.a.ohneNr.length ? ` <b class="warn">${r.a.ohneNr.length === 1 ? '1 Fliese hat' : r.a.ohneNr.length + ' Fliesen haben'} noch keine Nummer, dort steht nur die Farbe.</b>` : ''}</span></div><label class="fk breit fk-haken"><input type="checkbox" id="o-bb" ${opt.bildblatt ? 'checked' : ''}> Bilderblatt anhängen (eigene Seite mit einem Bild je Fliese, darüber Pos.-Nr. und Bezeichnung)</label><div class="fk breit mkfrage${opt.mengeKunde == null ? ' offen' : ''}"><span>Hat der Kunde die Mengen ermittelt? Bei „Ja“ steht im Angebot: „Dieses Angebot wurde anhand der Maß- bzw. Mengenangaben des Kunden erstellt.“</span><div class="seg seg2"><label class="${opt.mengeKunde === true ? 'an' : ''}"><input type="radio" name="mk" value="ja" ${opt.mengeKunde === true ? 'checked' : ''}>Ja, Mengen vom Kunden</label><label class="${opt.mengeKunde === false ? 'an' : ''}"><input type="radio" name="mk" value="nein" ${opt.mengeKunde === false ? 'checked' : ''}>Nein</label></div></div>${f('angnr', 'Angebotsnummer', 'text', '', `placeholder="${esc(angebotsNr || 'leer = automatisch')}"`)}</div>
     <div class="d-fuss"><button class="knopf" data-step="0">Zurück</button><button class="knopf an" data-step="2">Angebot ansehen</button></div>`;
   } else {
     inhalt = `<div class="papier">${vorschau(r)}</div><div class="d-fuss"><button class="knopf an" id="pdf">PDF erstellen</button><button class="knopf" data-step="1">Zurück</button></div><p class="netto" id="pdfmsg" style="margin:8px 0 0"></p>`;
   }
   $('fdlg').innerHTML = `<div class="d-wrap">${zu('fzu')}<div class="d-body">${kopf}${inhalt}</div></div>`;
-  if (s === 2) blattSkalieren();
+  if (s === 2) { blattSkalieren(); bilderLaden($('fdlg')); }
   $('fdlg').scrollTop = pos[0]; $('fdlg').querySelector('.d-body').scrollTop = pos[1];  // nicht nach oben springen
 }
 
@@ -510,6 +511,7 @@ function vorschau(r) {
   const zeichne = o => {
     if (o.t === 'kopf') return `<img class="bk" src="${bilder.kopf}" alt="Briefkopf" style="height:${u(KOPF_H)}">`;
     if (o.t === 'fuss') return `<img class="bf" src="${bilder.fuss}" alt="Fußzeile" style="height:${u(FUSS_H)}">`;
+    if (o.t === 'bild') { const t = T.find(x => x.id === o.id), st = `left:${u(o.x)};top:${u(o.y)};width:${u(o.w)};height:${u(o.h)}`; return t?.img ? `<span class="bbild" style="${st}">${bildTag('klein/' + o.id, o.v)}</span>` : `<span class="bbild leer" style="${st}">Bild folgt</span>`; }
     if (o.t === 'band') return `<div class="bband" style="height:${u(70)}"></div>`;
     if (o.t === 'linie') return `<div class="bl" style="left:${u(o.x1)};top:${u(o.y - o.w / 2)};width:${u(o.x2 - o.x1)};height:${u(o.w)}"></div>`;
     const pos = o.rechts ? `right:${u(B - o.x)};text-align:right` : `left:${u(o.x)}`;
@@ -522,6 +524,22 @@ function nummer() {
   return `F-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
+// Bilder fürs Bilderblatt als dataURL (jsPDF braucht die Daten selbst); kleines quadratisches Bild, auf 600 px begrenzt
+async function fliesenBilder(a) {
+  const aus = {};
+  await Promise.all([...new Set(a.zeilen.filter(z => z.bild).map(z => z.bild.id))].map(async id => {
+    const t = T.find(x => x.id === id); if (!t?.img) return;
+    try {
+      const u = await bildUrl('klein/' + id, t.img); if (!u) return;
+      const im = new Image(); im.crossOrigin = 'anonymous'; im.src = u; await im.decode();
+      const n = Math.min(600, im.naturalWidth, im.naturalHeight), c = document.createElement('canvas'); c.width = c.height = n;
+      const q = Math.min(im.naturalWidth, im.naturalHeight);
+      c.getContext('2d').drawImage(im, (im.naturalWidth - q) / 2, (im.naturalHeight - q) / 2, q, q, 0, 0, n, n);
+      aus[id] = c.toDataURL('image/jpeg', 0.85);
+    } catch (e) { console.warn('Bild für Bilderblatt', id, e); }
+  }));
+  return aus;
+}
 async function pdfErstellen() {
   const msg = $('pdfmsg');
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
@@ -534,7 +552,9 @@ async function pdfErstellen() {
   if (opt.mengeKunde == null) { opt.schritt = 1; korbZeigen(); toast('Bitte noch angeben, ob der Kunde die Mengen ermittelt hat.'); return; }
   const r = rechnen();
   const nr = kunde.angnr || angebotsNr;
-  const blob = angebot.erstelle({ nummer: nr, datum: new Date(), kunde, berater: kunde.berater, a: r.a }, bilder);
+  if (r.a.bildblatt) msg.textContent = 'Bilder werden geladen …';
+  const fliesen = r.a.bildblatt ? await fliesenBilder(r.a) : {};
+  const blob = angebot.erstelle({ nummer: nr, datum: new Date(), kunde, berater: kunde.berater, a: r.a }, { ...bilder, fliesen });
   // Dateiname, den der Kunde in WhatsApp/Mail sieht (ohne Kundennamen, Wunsch Alessandro): „Ihr Fliesen-Angebot F-20261219-1130.pdf“
   const name = `Ihr Fliesen-Angebot ${nr}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pdf';
   const datei = new File([blob], name, { type: 'application/pdf' });
@@ -863,6 +883,8 @@ $('fdlg').addEventListener('click', e => {
 $('fdlg').addEventListener('change', async e => {
   const g = e.target;
   if (g.id === 'o-einzel') opt.einzel = g.checked; else if (g.id === 'o-pav') opt.pavullo = g.checked; else if (g.id === 'o-zeit') opt.zeit = g.checked; else if (g.id === 'o-avis') opt.avis = g.checked; else if (g.id === 'o-fa') opt.frMit = g.checked; else if (g.name === 'mk') opt.mengeKunde = g.value === 'ja';
+  else if (g.name === 'bez') { opt.bez = g.value; localStorage.setItem('angBez', g.value); }
+  else if (g.id === 'o-bb') { opt.bildblatt = g.checked; localStorage.setItem('angBild', g.checked ? '1' : '0'); }
   else if (g.id === 'o-fb') opt.frNetto = parseFloat(g.value) || 0; else if (g.id === 'tz') opt.treibstoff = parseFloat(g.value) || 0;
   else if (g.dataset.n != null) { const k = korb[+g.dataset.n], fm = T.find(x => x.id === k.id)?.fm[k.i]; k.m2 = fm ? aufKarton(fm, Math.max(0, parseFloat(g.value) || 0)) : Math.max(0, parseFloat(g.value) || 0); opt.frNetto = null; }
   else if (g.dataset.vkn != null) { const v = parseFloat(g.value), k = korb[+g.dataset.vkn]; delete k.vkb; k.vkn = v > 0 ? Math.round(v * 100) / 100 : undefined; angebotsNr = ''; }

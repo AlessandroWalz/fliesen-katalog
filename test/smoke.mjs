@@ -120,6 +120,13 @@ if (!process.env.KATALOG) {
   const pap = await page.locator('#fdlg .papier').textContent();
   pruefe(pap.includes('Abholung in Bornheim von:') && pap.includes('Gesamtgewicht der Ware ca. 1.880 kg') && pap.includes('Eventualposition (nicht im Angebot enthalten)') && pap.includes('E.P.'), 'Abholung: Überschrift, Gesamtgewicht, Lieferung als Eventualposition');
   pruefe(pap.includes('(vier Wochen)') && pap.includes('einsehbar unter www.marmor-walz.de/agb.'), 'Gültigkeit vier Wochen und AGB-Hinweis');
+  pruefe(pap.includes('Serie/Art:') && /Ihre ausgewählten? Fliesen?/.test(pap) && pap.includes('Pos. 1'), 'Offizieller Name und Bilderblatt mit Pos.-Nr.');
+  await page.click('#fdlg .steps [data-step="1"]'); await page.click('#fdlg label:has-text("Unsere Nr. + Farbe")'); await page.waitForTimeout(100); await page.click('#fdlg .steps [data-step="2"]');
+  const papNr = await page.locator('#fdlg .papier').textContent();
+  pruefe(!papNr.includes('Serie/Art:') && papNr.includes('Farbe: '), 'Bezeichnung nur Nummer + Farbe, ohne Hersteller und Serie');
+  await page.click('#fdlg .steps [data-step="1"]'); await page.click('#fdlg #o-bb'); await page.click('#fdlg label:has-text("Offizieller Name")'); await page.waitForTimeout(100); await page.click('#fdlg .steps [data-step="2"]');
+  pruefe(!/Ihre ausgewählten? Fliesen?/.test(await page.locator('#fdlg .papier').textContent()), 'Bilderblatt abwählbar');
+  await page.click('#fdlg .steps [data-step="1"]'); await page.click('#fdlg #o-bb'); await page.waitForTimeout(100); await page.click('#fdlg .steps [data-step="2"]');
   await page.click('#pdf');
   const link = await page.waitForSelector('#pdfmsg a[download]');
   const dl = await Promise.all([page.waitForEvent('download'), link.click()]);

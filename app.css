@@ -650,3 +650,8 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .papier .blatt.a4 .bband{position:absolute;left:0;top:0;width:100%;background:#3d3d3d}
 .papier .blatt.a4 .bk{position:absolute;left:0;top:0;width:100%;object-fit:fill}
 .papier .blatt.a4 .bf{position:absolute;left:0;bottom:0;width:100%;object-fit:fill}
+/* Bilderblatt im Angebot + Wahl der Bezeichnung */
+.papier .blatt.a4 .bbild{position:absolute;overflow:hidden;background:#eee}.papier .blatt.a4 .bbild img{width:100%;height:100%;object-fit:cover;display:block}
+.papier .blatt.a4 .bbild.leer{display:flex;align-items:center;justify-content:center;color:#8c8c8c;font-size:1.3cqw}
+.fk-haken{display:flex;align-items:flex-start;gap:8px;flex-direction:row!important;font-size:14px;line-height:1.35;cursor:pointer}.fk-haken input{width:18px;height:18px;margin:1px 0 0;flex:none}
+.fk .warn{color:var(--warning);font-weight:600}
