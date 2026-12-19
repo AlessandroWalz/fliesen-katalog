@@ -517,7 +517,6 @@ async function kundeMerken() {
 async function pdfErstellen() {
   const msg = $('pdfmsg');
   if (!window.jspdf) { msg.textContent = 'PDF-Baustein noch nicht geladen, bitte kurz warten.'; return; }
-  if (art === 'qr' && vl.istRaus(id)) vl.wiederAufnehmen(id).then(() => { toast('Wieder in der Ausstellung'); zeigen(); }).catch(() => {});  // neues Etikett = Muster hängt wieder
   if (!kunde.name) { msg.textContent = 'Bitte zuerst den Namen des Kunden eintragen.'; opt.schritt = 1; korbZeigen(); return; }
   if (opt.mengeKunde == null) { opt.schritt = 1; korbZeigen(); toast('Bitte noch angeben, ob der Kunde die Mengen ermittelt hat.'); return; }
   const r = rechnen();
@@ -692,6 +691,7 @@ async function etikettErstellen(id, art) {
   try { msg.textContent = hatteNr ? '' : 'Neue Nummer wird vergeben …'; nr = await nummerFuer(t); }
   catch (e) { msg.textContent = e.message; return; }
   if (!hatteNr) detail(id);  // neue Nummer gleich oben anzeigen
+  if (art === 'qr' && vl.istRaus(id)) vl.wiederAufnehmen(id).then(() => { toast('Wieder in der Ausstellung'); zeigen(); if ($('dlg').open && $('dlg').dataset.id === id) { const m = $('d-qrmsg').innerHTML; detail(id); $('d-qrmsg').innerHTML = m; } }).catch(() => {});  // neues Etikett = Muster hängt wieder
   const blob = art === 'kb' ? await etikett.kundenblatt(t, nr) : etikett.dymo([{ t, nr }]);
   const name = (art === 'kb' ? 'Kundenblatt Nr. ' : 'QR-Etikett Nr. ') + nr.replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf';
   const url = URL.createObjectURL(blob);

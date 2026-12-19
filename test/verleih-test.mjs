@@ -78,6 +78,9 @@ for (const [g, opt] of Object.entries(geraete)) {
   await page.click('#d-wieder'); await page.waitForTimeout(800);
   pruefe(!JSON.parse(dateien['Verleih/ausstellung.json'].text).raus['ariostea-ultra-pietre-azul-bateig-limestone'], 'wieder aufgenommen');
   await page.click('#d-raus'); await page.click('#raus-form button.an'); await page.waitForTimeout(800);
+  await page.click('#d-qr'); await page.waitForTimeout(1200);
+  pruefe(!JSON.parse(dateien['Verleih/ausstellung.json'].text).raus['ariostea-ultra-pietre-azul-bateig-limestone'], 'QR-Etikett drucken nimmt wieder auf');
+  await page.click('#d-raus'); await page.click('#raus-form button.an'); await page.waitForTimeout(800);
   await page.evaluate(() => document.getElementById('dlg').close());
   await page.click('#vl-weg').catch(() => {}); await page.waitForTimeout(300);
   await page.click('.kachel[data-h="Ariostea"]'); await page.click('.kachel[data-s="Ultra Pietre"]'); await page.waitForTimeout(800);
