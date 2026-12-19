@@ -5,8 +5,9 @@ import { bildLeser } from './bildpaket.js';
 import * as fracht from './fracht.js';
 import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
+import * as vl from './verleih.js';
 
-export const VERSION = '1.8.1';
+export const VERSION = '1.9.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -251,7 +252,7 @@ function serieSeite() {
   const gr = farbGruppen(fl);
   const fmt = [...new Set(fl.flatMap(t => t.fm.filter(fmOk).filter(x => !x.e).map(x => x.f)))];
   const zeile = ({ t, ausf }, allein) => { const b = best(t), n = t.fm.filter(fmOk).filter(x => !x.e).length;
-    return `<button class="fw${allein ? ' allein' : ''}" data-id="${esc(t.id)}"><span class="fw-l"><b>${esc(ausf || ([...new Set(t.fm.map(x => x.ob))].join(', ') || 'Standard').replace(/^./, c => c.toUpperCase()))}</b><span>${n === 1 ? esc(b.f + ' cm') : n + ' Formate'}${t.nr.length ? ` · <span class="nrb">${esc(nrText(t))}</span>` : ''}</span></span><span class="fw-p"><b>${n > 1 ? 'ab ' : ''}${eur(b.vk)}</b><span>EK ${eur(b.ek)}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>`; };
+    return `<button class="fw${allein ? ' allein' : ''}" data-id="${esc(t.id)}"><span class="fw-l"><b>${esc(ausf || ([...new Set(t.fm.map(x => x.ob))].join(', ') || 'Standard').replace(/^./, c => c.toUpperCase()))}</b><span>${n === 1 ? esc(b.f + ' cm') : n + ' Formate'}${t.nr.length ? ` · <span class="nrb">${esc(nrText(t))}</span>` : ''}${vlMarke(t)}</span></span><span class="fw-p"><b>${n > 1 ? 'ab ' : ''}${eur(b.vk)}</b><span>EK ${eur(b.ek)}</span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg></button>`; };
   $('inhalt').innerHTML = `<ol class="schritte">
     <li class="ok"><button id="z-start"><i>✓</i><span><small>Hersteller</small>${esc(h)}</span></button></li>
     <li class="ok"><button id="z-serien"><i>✓</i><span><small>Serie</small>${esc(s)}</span></button></li>
@@ -268,6 +269,7 @@ function serieSeite() {
 }
 
 function liste() {
+  if (verleihAnsicht) return verleihSeite();
   if (uebersicht() || serieSeite()) return;
   const r = T.filter(t => passt(t));
   const s = $('sort')?.value || 'name';
@@ -307,10 +309,10 @@ function gruppen(sicht, alle) {
 
 function karte(t) {
   const b = best(t), f = t.fm.filter(fmOk).filter(x => !x.e || b.e), n = f.length;
-  return `<button class="karte${t.img ? ' mit-bild' : ''}" data-id="${esc(t.id)}">${t.img ? `<span class="k-bild">${tBild(t, 'klein')}</span>` : ''}<span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : (b.typ ? b.typ + ' ' : '') + b.f + ' cm')}</span>${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}${b.e ? '/' + b.e : ''}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
+  return `<button class="karte${t.img ? ' mit-bild' : ''}" data-id="${esc(t.id)}">${t.img ? `<span class="k-bild">${tBild(t, 'klein')}</span>` : ''}<span class="k-text"><span class="k-kopf"><span class="punkt" style="${muster(t)}" title="${esc(t.farbe)}"></span><span class="fm">${esc(n > 1 ? n + ' Formate' : (b.typ ? b.typ + ' ' : '') + b.f + ' cm')}</span>${t.nr.length ? `<span class="nrb">${esc(nrText(t))}</span>` : ''}${vlMarke(t)}</span><b>${esc(t.s)} ${esc(t.n)}</b><span class="m">${esc(t.h)} · ${esc([...new Set(f.map(x => x.ob))].slice(0, 2).join(', '))}</span><span class="k-preis"><span class="vk">${n > 1 ? 'ab ' : ''}${eur(b.vk)}${b.e ? '/' + b.e : ''}<span class="netto">${eur(b.vk / MWST)} netto</span></span><span class="ek">EK ${eur(b.ek)}</span></span></span></button>`;
 }
 
-function zeigen() { anzahl = SEITE; facets(); liste(); musterZaehlen(); zuletztZeigen(); }
+function zeigen() { anzahl = SEITE; facets(); liste(); musterZaehlen(); zuletztZeigen(); vlZeile(); }
 
 // Menge auf volle Kartons (bzw. Platten) aufrunden
 const aufKarton = (fm, m2) => fm.e === 'Stk' ? Math.max(1, Math.ceil(m2 - 1e-6)) : fm.e ? Math.round(m2 * 100) / 100 : fm.m2krt ? Math.round(Math.ceil(m2 / fm.m2krt - 1e-6) * fm.m2krt * 100) / 100 : Math.round(m2 * 100) / 100;
@@ -341,18 +343,51 @@ function zuletztZeigen() {
   $('zuletzt').innerHTML = ts.length ? `<div class="side-kopf">Zuletzt angesehen</div>${ts.map(t => `<button class="zl" data-id="${esc(t.id)}"><span class="zl-b" style="${t.img ? '' : muster(t)}">${tBild(t, 'klein')}</span><span class="zl-t"><b>${esc(t.s)} ${esc(t.n)}</b><span>${esc(t.h)}${t.nr.length ? ' · ' + esc(nrText(t)) : ''}</span></span></button>`).join('')}` : '';
   bilderLaden($('zuletzt'));
 }
+// ---------- Musterverleih ----------
+let vlGezeigt = false;
+function vlHinweis() { const u = vl.ueberfaellig().length; if (u && !vlGezeigt) { vlGezeigt = true; toast(`${u} verliehene${u === 1 ? 's Muster ist' : ' Muster sind'} überfällig`); } }
+let verleihAnsicht = false;
+const vlMarke = t => { const e = vl.fuer(t.id); return e ? ` <span class="nrb weg${vl.tageUeber(e) > 0 ? ' ue' : ''}">verliehen</span>` : ''; };
+const tageText = n => n + ' Tag' + (n === 1 ? '' : 'e');
+function vlKurz(t) {
+  const e = vl.fuer(t.id); if (!e) return '';
+  const ue = vl.tageUeber(e);
+  return `<details class="vl-kurz${ue > 0 ? ' ue' : ''}"><summary><span class="vl-p"></span><span class="vl-s">Muster verliehen an <b>${esc(e.kunde)}</b> bis ${esc(vl.datum(e.bis))}${ue > 0 ? ` · <b class="ue">${tageText(ue)} überfällig</b>` : ''}</span><span class="vl-mehr">Details</span></summary>
+  <div class="vl-inhalt"><div class="g">${e.tel ? `<span>Telefon</span><a href="tel:${esc(e.tel.replace(/[^+\d]/g, ''))}">${esc(e.tel)}</a>` : ''}${e.mail ? `<span>Mail</span><a href="mailto:${esc(e.mail)}">${esc(e.mail)}</a>` : ''}<span>Ausgeliehen</span><span class="w">${esc(vl.datum(e.von))}${e.berater ? ' von ' + esc(e.berater) : ''}</span><span>Zurück bis</span><span class="w">${esc(vl.datum(e.bis))}</span></div>
+  <div class="kn"><button class="p" data-vl="zurueck" data-vlid="${esc(e.id)}">Zurückgegeben</button>${e.mail ? `<a class="kn-a" href="${esc(vl.kundenMail(e))}">Erinnerung per Mail</a>` : ''}${e.tel ? `<a class="kn-a" href="tel:${esc(e.tel.replace(/[^+\d]/g, ''))}">Anrufen</a>` : ''}<button data-vl="verl" data-vlid="${esc(e.id)}">1 Woche verlängern</button></div></div></details>`;
+}
+function vlForm(t) {
+  const bis = vl.plusTage(new Date().toISOString().slice(0, 10), 7);
+  return `<form class="vl-form" id="vl-form"><b>Muster Nr. ${esc(t.nr[0].nr)} verleihen</b><div class="formular"><label class="fk breit"><span>Kunde</span><input name="kunde" required placeholder="z. B. Familie Müller, Landau" value="${esc(kunde.name ? [kunde.anrede, kunde.vorname, kunde.name].filter(Boolean).join(' ') : '')}"></label><label class="fk"><span>Telefon</span><input name="tel" type="tel" value="${esc(kunde.telefon || '')}"></label><label class="fk"><span>E-Mail</span><input name="mail" type="email" value="${esc(kunde.mail || '')}"></label><label class="fk"><span>Zurück bis</span><input name="bis" type="date" value="${bis}" required></label><label class="fk"><span>Berater</span><input name="berater" value="${esc(kunde.berater || '')}"></label></div><div class="kn"><button class="knopf an">Verleihen</button><button type="button" class="knopf" id="vl-ab">Abbrechen</button></div><p class="m" id="vl-msg"></p></form>`;
+}
+function vlZeile() {
+  const o = vl.offen().length, u = vl.ueberfaellig().length, b = $('vl-zeile');
+  b.hidden = !o; b.classList.toggle('ue', !!u);
+  b.innerHTML = `Verliehen: <b>${o} Muster</b>${u ? `<span class="ue">${u} überfällig</span>` : '<span class="pf">›</span>'}`;
+}
+function verleihSeite() {
+  const l = [...vl.offen()].sort((a, b) => a.bis.localeCompare(b.bis));
+  $('inhalt').innerHTML = `<p class="pfad"><button id="vl-weg">‹ Zurück zum Katalog</button></p><h1>Verliehene Muster</h1>
+  ${l.length ? `<div class="vl-liste">${l.map(e => { const t = T.find(x => x.id === e.fid), ue = vl.tageUeber(e);
+    return `<button class="vl-row${ue > 0 ? ' ue' : ''}" data-id="${esc(e.fid)}"><span class="zl-b" style="${t && !t.img ? muster(t) : ''}">${t ? tBild(t, 'klein') : ''}</span><span class="vl-r1"><b>Nr. ${esc(e.nr)} · ${esc(e.fliese)}</b><span>${esc(e.kunde)}${e.tel ? ' · ' + esc(e.tel) : ''}${e.berater ? ' · Berater ' + esc(e.berater) : ''}</span></span><span class="vl-r2"><b>${ue > 0 ? tageText(ue) + ' überfällig' : 'bis ' + esc(vl.datum(e.bis))}</b><span>seit ${esc(vl.datum(e.von))}</span></span></button>`; }).join('')}</div>` : '<p class="leer">Zurzeit ist kein Muster verliehen.</p>'}`;
+  bilderLaden($('inhalt'));
+}
+async function vlAktion(fn, id) {
+  try { await fn(); toast('Gespeichert'); } catch (e) { toast(e.message); return; }
+  vlZeile(); if ($('dlg').open) detail(id); if (K) liste();
+}
 function musterZaehlen() { const n = T.filter(imMuster).length; $('mu-n').textContent = n.toLocaleString('de-DE'); $('mu').checked = nurMuster; $('mu-zeile').classList.toggle('an', nurMuster); }
 function detail(id) {
   const t = T.find(x => x.id === id);
   if (!t) return;
   zuletzt = [id, ...zuletzt.filter(x => x !== id)].slice(0, 5); localStorage.setItem('zuletzt', JSON.stringify(zuletzt)); zuletztZeigen();
   const ab = t.fm.some(x => x.ab === 'Vetschau') ? `ab Vetschau, frei ab ${(K.fracht.vetschau.frei_ab / 1000).toLocaleString('de-DE')} t` : `ab Sassuolo ca. ${eur(fracht.kgJeM2(t.fm.find(x => !x.e) || t.fm[0]) / 1000 * (K.fracht.rieder.tonne + K.fracht.rieder.treibstoff))}/${t.fm.some(x => !x.e) ? 'm²' : t.fm[0].e}`;
-  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>
+  $('dlg').innerHTML = `<div class="d-wrap">${zu('dzu')}<div class="d-grid"><div class="d-body"><h2><span class="punkt gross" style="${muster(t)}" title="${esc(t.farbe)}"></span>${esc(t.s)} ${esc(t.n)}</h2><p class="m">${esc(t.h)}${t._kz?.length ? ' ' + esc(t._kz.join(', ')) : ''} · ${t.art === 'Terrasse' ? 'Terrassenplatte' : 'Fliese'}${t.nr.length ? ' · Ausstellung <b>' + esc(t.nr.map(n => n.nr).join(', ')) + '</b>' : ''}</p>${vlKurz(t)}
   ${t.img ? `<button class="d-banner" data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'gross')}</button>` : ''}
   <div class="d-formate"><div class="d-tabelle"><div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format"${x.img ? ' class="mit-teil"' : ''}>${x.img ? `<button class="t-bild" data-gross="${esc(t.id)}" data-i="${j}" aria-label="Bild ${esc(x.typ || '')} groß">${bildTag('teil/' + x.img, 1, x.typ || '')}</button>` : ''}${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table></div>${t.img ? `<figure class="d-bild"><button data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'hoch')}</button><figcaption>Originalbild ${esc(t.h)} · antippen für Vollbild</figcaption></figure>` : ''}</div>
   <p class="netto" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
-  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-kb">Kundenblatt</button><button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p></div></div></div>`;
+  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-kb">Kundenblatt</button>${t.nr.length && !vl.fuer(t.id) ? '<button class="knopf" id="d-vl">Muster verleihen</button>' : ''}<button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p><div id="d-vlform"></div></div></div></div>`;
   $('dlg').dataset.id = id;
   $('dlg').classList.toggle('mit-bild', !!t.img);
   if (!$('dlg').open) $('dlg').showModal();
@@ -560,6 +595,7 @@ async function abgleich(laut = false) {
     } else if (laut) toast('Katalog ist aktuell');
     try { await nummernLaden(); } catch { /* nummern.json optional */ }
     try { await kontakteLaden(); } catch { /* kontakte.json optional */ }
+    try { if (await vl.laden() && K) zeigen(); vlHinweis(); const n = await vl.beraterErinnern(); if (n) toast(`Erinnerung an dich verschickt: ${n} Muster überfällig`); } catch { /* verleih.json optional */ }
     for (const teil of ['kopf', 'fuss']) {
       const e = (await db.hole(teil + 'Etag')) || '';
       const b = await od.holeAusApp(teil + '.jpg', e);
@@ -665,6 +701,7 @@ async function start() {
   bilder = { kopf: await db.hole('kopf'), fuss: await db.hole('fuss') };
   nummern = (await db.hole('nummern')) || {};
   kontakte = (await db.hole('kontakte')) || {};
+  await vl.ausCache();
   const kat = await db.hole('katalog');
   if (kat) { vorbereiten(kat); zeigen(); status(`Katalog ${new Date(K.stand).toLocaleDateString('de-DE')}`); $('fr-n').textContent = korb.length || ''; linkOeffnen(); }
   else if (!kt && sessionStorage.getItem(LINK)) kundenseite();
@@ -682,12 +719,15 @@ async function start() {
 // ---------- Ereignisse ----------
 document.addEventListener('click', async e => {
   const kh = e.target.closest('.kachel');
+  if (kh || e.target.closest('.chip,#z-start,#z-serien,#alle,#reset')) verleihAnsicht = false;
   if (kh && K) { if (kh.dataset.h) { sel.h.clear(); sel.h.add(kh.dataset.h); } else { sel.s.clear(); sel.s.add(kh.dataset.s); } zeigen(); scrollTo(0, 0); return; }
   const zid = e.target.closest('#z-start,#z-serien,#alle')?.id;
   if (zid && K) { if (zid === 'alle') alleZeigen = true; else { alleZeigen = false; sel.s.clear(); if (zid === 'z-start') sel.h.clear(); } zeigen(); scrollTo(0, 0); return; }
   const c = e.target.closest('.chip');
   if (c && K) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
-  const k = e.target.closest('.karte,.fw,.zl');
+  if (e.target.closest('#vl-zeile') && K) { verleihAnsicht = true; document.body.classList.remove('fo'); liste(); scrollTo(0, 0); return; }
+  if (e.target.closest('#vl-weg')) { verleihAnsicht = false; zeigen(); return; }
+  const k = e.target.closest('.karte,.fw,.zl,.vl-row');
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
   if (id === 'klapp') { offen.clear(); document.querySelectorAll('#side details').forEach(d => d.open = false); klappText(); return; }
@@ -757,7 +797,20 @@ $('dlg').addEventListener('click', e => {
   }
   if (e.target.closest('#d-qr')) etikettErstellen($('dlg').dataset.id, 'qr');
   if (e.target.closest('#d-kb')) etikettErstellen($('dlg').dataset.id, 'kb');
+  if (e.target.closest('#d-vl')) { const t = T.find(x => x.id === $('dlg').dataset.id); $('d-vlform').innerHTML = vlForm(t); $('d-vlform').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); $('vl-form').kunde.focus(); }
+  if (e.target.closest('#vl-ab')) $('d-vlform').innerHTML = '';
+  const va = e.target.closest('[data-vl]');
+  if (va) { const id = $('dlg').dataset.id; vlAktion(() => va.dataset.vl === 'zurueck' ? vl.zurueck(va.dataset.vlid) : vl.verlaengern(va.dataset.vlid), id); }
   if (e.target.closest('#d-fr')) { $('dlg').close(); opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
+});
+$('dlg').addEventListener('submit', async e => {
+  if (e.target.id !== 'vl-form') return;
+  e.preventDefault();
+  const f = e.target, id = $('dlg').dataset.id, t = T.find(x => x.id === id), kt = await od.konto();
+  const daten = { fid: id, nr: t.nr[0].nr, fliese: t.s + ' ' + t.n, kunde: f.kunde.value.trim(), tel: f.tel.value.trim(), mail: f.mail.value.trim(), bis: f.bis.value, berater: f.berater.value.trim(), beraterMail: kt?.konto || '' };
+  f.querySelector('button').disabled = true;
+  try { await vl.verleihen(daten); toast('Muster Nr. ' + daten.nr + ' verliehen bis ' + vl.datum(daten.bis)); vlZeile(); detail(id); liste(); }
+  catch (err) { $('vl-msg').textContent = err.message; f.querySelector('button').disabled = false; }
 });
 $('fdlg').addEventListener('click', e => {
   if (e.target === $('fdlg') || e.target.closest('#fzu')) { $('fdlg').close(); return; }

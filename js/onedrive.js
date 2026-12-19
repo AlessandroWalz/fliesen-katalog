@@ -105,7 +105,7 @@ async function graph(pfad, { methode = 'GET', body, kopf = {}, roh = false, ok40
     if ((r.status === 429 || r.status >= 500) && versuch < 3) { await warte((+r.headers.get('Retry-After') || 2 ** versuch) * 1000); continue; }
     if (r.status === 404 && ok404) return null;
     if (!r.ok) { const e = new Error('OneDrive meldet Fehler ' + r.status); e.status = r.status; throw e; }
-    return roh ? r : r.status === 204 ? null : r.json();
+    return roh ? r : r.status === 204 || r.status === 202 ? null : r.json();
   }
 }
 
@@ -178,6 +178,12 @@ export async function speichereInApp(name, text, etag) {
   const basis = await appOrdner();
   const kopf = { 'Content-Type': 'application/json' };
   if (etag) kopf['If-Match'] = etag; else if (etag === '') kopf['If-None-Match'] = '*';
-  const it = await graph(`${basis}:/${encodeURIComponent(name)}:/content`, { methode: 'PUT', body: text, kopf });
+  const it = await graph(`${basis}:/${name.split('/').map(encodeURIComponent).join('/')}:/content`, { methode: 'PUT', body: text, kopf });
   return it?.eTag || '';
+}
+
+// Mail aus dem eigenen Postfach senden (Erinnerung an sich selbst). Braucht die Berechtigung Mail.Send.
+export async function sendeMail(an, betreff, text) {
+  await graph('/me/sendMail', { methode: 'POST', kopf: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { subject: betreff, body: { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: an } }] }, saveToSentItems: false }) });
 }
