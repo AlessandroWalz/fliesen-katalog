@@ -7,7 +7,7 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 
-export const VERSION = '1.9.4';
+export const VERSION = '1.9.5';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -501,30 +501,21 @@ function korbZeigen() {
 }
 
 let angebotsNr = '';
+// Vorschau = dieselben Seiten wie das PDF (angebot.seiten), maßstabsgetreu in cqw gesetzt
 function vorschau(r) {
   angebotsNr = angebotsNr || nummer();
-  const d = { nummer: kunde.angnr || angebotsNr, datum: new Date(), kunde }, a = r.a, adr = angebot.anschrift(kunde);
-  const zeile = z => z.art === 'kopf' ? `<tr class="bk-${z.stil}"><td colspan="5">${z.stil === 'u' ? `<u>${esc(z.text)}</u>` : `<b>${esc(z.text)}</b>`}</td></tr>`
-    : z.art === 'ep' ? '<tr class="bep"><td colspan="5">Eventualposition (nicht im Angebot enthalten)</td></tr>'
-    : `<tr><td>${z.nr}</td><td>${z.menge.toLocaleString('de-DE', { minimumFractionDigits: 2 })} ${esc(z.einheit)}</td><td>${z.text.map(esc).join('<br>')}</td><td>${eur(z.preis)}</td><td>${z.ep ? 'E.P.' : eur(z.summe)}</td></tr>`;
-  const kopf = bilder?.kopf ? `<img class="bk" src="${bilder.kopf}" alt="Briefkopf">` : '<div class="brief-band">W A L Z</div>';
-  const fuss = bilder?.fuss ? `<img class="bk" src="${bilder.fuss}" alt="Fußzeile">` : '';
-  // Seite 1 an denselben Stellen wie im PDF (Maße in pt, umgerechnet auf die Breite des Blatts)
-  const L = angebot.SEITE1, u = pt => (pt / L.B * 100).toFixed(2) + 'cqw', at = (x, y, inhalt, kl = '') => `<div class="ap ${kl}" style="left:${u(x)};top:${u(y - 9)}">${inhalt}</div>`;
-  const absaetze = angebot.anschreiben(kunde).reduce((a, t) => (t ? a.push(t) : 0, a), []);
-  return `<div class="blatt a4">${kopf}${bilder?.kopf ? '' : at(L.adr[0], 147, 'Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim', 'babs')}
-  ${at(L.adr[0], L.adr[1], adr.map(z => esc(z) || '&nbsp;').join('<br>'), 'z11')}
-  ${at(L.titel[0], L.titel[1] - 3, 'Angebot', 'gross')}
-  ${at(L.info[0], L.info[1], `<div class="ainfo" style="grid-template-columns:minmax(${u(L.info[3])},max-content) auto;column-gap:0.6cqw">${angebot.infoblock(d, 1).map(([l, w]) => `<span>${esc(l)}</span><span>: ${esc(w)}</span>`).join('')}</div>`)}
-  ${kunde.betreff ? at(L.ref[0], L.ref[1], 'Referenz/BV&nbsp; :&nbsp; ' + esc(kunde.betreff)) : ''}
-  ${at(L.betreff[0], L.betreff[1], `<b>${esc(kunde.ueberschrift || 'Angebot über Feinsteinzeug-Fliesen')}</b>`, 'mittel')}
-  ${at(L.text[0], L.text[1], `<div style="width:${u(L.breite)}">${absaetze.map(t => `<p>${esc(t)}</p>`).join('')}<p class="agruss">${esc(angebot.beraterName(kunde.berater))}</p></div>`, 'z11')}
-  ${fuss ? `<div class="afuss">${fuss}</div>` : ''}</div>
-  <div class="blatt">${kopf}<div class="bi">${bilder?.kopf ? '' : '<div class="babs">Marmor-Walz GmbH · Hornbachstr. 3 · 76879 Bornheim</div>'}<div class="badr"><div>${adr.slice(0, 2).map(esc).join('<br>')}</div><div>Angebotsnummer&nbsp; : ${esc(d.nummer)}<br>Seite 2</div></div>
-  <table class="btab"><thead><tr><th>Pos.</th><th>Menge Einh.</th><th>Beschreibung</th><th>Preis</th><th>Summe</th></tr></thead><tbody><tr><td colspan="5" class="buet">Übertrag: ${eur(0)}</td></tr>${a.zeilen.map(zeile).join('')}</tbody></table>
-  <table class="bsum"><tr><td>Summe</td><td>${eur(a.netto)}</td></tr><tr><td>19,00 % MwSt.</td><td>${eur(a.mwst)}</td></tr><tr class="end"><td>Endsumme</td><td>${eur(a.ende)}</td></tr></table>
-  <p><b>Zahlungsbedingungen:</b></p><p>${angebot.ZAHLUNG.map(esc).join('<br>')}</p><p>${angebot.hinweis(a.mengeKunde).map(esc).join('<br>')}</p><p>${angebot.gueltig(d.datum).map(esc).join('<br>')}</p>${a.abholung ? `<p>${esc(angebot.abholText(a.kg))}</p>` : ''}
-  <p><b>${esc(angebot.UNTERSCHRIFT)}</b></p><p><b>Auftrag erteilt:</b></p><div class="bunterschrift"><span>Ort, Datum</span><span>Unterschrift Auftraggeber</span></div></div>${fuss}</div>`;
+  if (!window.jspdf) { setTimeout(() => { if ($('fdlg').open && opt.schritt === 2) korbZeigen(); }, 400); return '<p class="leer" style="margin:24px auto">Vorschau wird geladen …</p>'; }
+  const d = { nummer: kunde.angnr || angebotsNr, datum: new Date(), kunde, berater: kunde.berater, a: r.a };
+  const { B, H, KOPF_H, FUSS_H } = angebot.BLATT, u = pt => (pt / B * 100).toFixed(3) + 'cqw';
+  const zeichne = o => {
+    if (o.t === 'kopf') return `<img class="bk" src="${bilder.kopf}" alt="Briefkopf" style="height:${u(KOPF_H)}">`;
+    if (o.t === 'fuss') return `<img class="bf" src="${bilder.fuss}" alt="Fußzeile" style="height:${u(FUSS_H)}">`;
+    if (o.t === 'band') return `<div class="bband" style="height:${u(70)}"></div>`;
+    if (o.t === 'linie') return `<div class="bl" style="left:${u(o.x1)};top:${u(o.y - o.w / 2)};width:${u(o.x2 - o.x1)};height:${u(o.w)}"></div>`;
+    const pos = o.rechts ? `right:${u(B - o.x)};text-align:right` : `left:${u(o.x)}`;
+    return `<div class="bt${o.fett ? ' f' : ''}" style="${pos};top:${u(o.y - o.size * 0.93)};font-size:${u(o.size)};line-height:${u(o.size * 1.15)}${o.farbe ? `;color:rgb(${o.farbe},${o.farbe},${o.farbe})` : ''}">${esc(o.s)}</div>`;
+  };
+  return angebot.seiten(d, bilder).map(ops => `<div class="blatt a4">${ops.map(zeichne).join('')}</div>`).join('');
 }
 function nummer() {
   const d = new Date(), p = n => String(n).padStart(2, '0');

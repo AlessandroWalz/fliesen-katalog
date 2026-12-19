@@ -641,3 +641,11 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 #pdfmsg{display:flex;flex-direction:column;gap:8px}.pdf-fertig{font-weight:600;color:var(--text)}.pdf-kn{display:flex;flex-wrap:wrap;gap:8px}
 /* Vorschau am Handy: Blatt fest 700 px breit, per zoom verkleinert */
 .papier.klein .blatt:not(.a4){width:700px;font-size:12.5px}
+
+/* Angebotsvorschau: gleiche Zeichenbefehle wie das PDF */
+.papier .blatt.a4 .bt{position:absolute;white-space:pre;font-family:Helvetica,Arial,sans-serif}
+.papier .blatt.a4 .bt.f{font-weight:700}
+.papier .blatt.a4 .bl{position:absolute;background:#000}
+.papier .blatt.a4 .bband{position:absolute;left:0;top:0;width:100%;background:#3d3d3d}
+.papier .blatt.a4 .bk{position:absolute;left:0;top:0;width:100%;object-fit:fill}
+.papier .blatt.a4 .bf{position:absolute;left:0;bottom:0;width:100%;object-fit:fill}

@@ -115,7 +115,7 @@ if (!process.env.KATALOG) {
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Sehr geehrte Familie Muster,'), 'Vorschau mit Anrede');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('33,61 €') && (await page.locator('#fdlg .papier').textContent()).includes('19,00 % MwSt.'), 'Angebot netto wie Vorlage: freier VK 33,61 € netto, Summe, MwSt., Endsumme');
   pruefe((await page.locator('#fdlg .papier').textContent()).includes('Lieferung nach Landau') && (await page.locator('#fdlg .papier').textContent()).includes('bis Bordsteinkante') && (await page.locator('#fdlg .papier').textContent()).includes('96,00 €'), 'Angebot mit Position Lieferung bis Bordsteinkante 96 €');
-  pruefe((await page.locator('#fdlg .papier .btab').textContent()).includes('Fliesen'), 'Überschrift Fliesen über den Positionen');
+  pruefe((await page.locator('#fdlg .papier .blatt').nth(1).textContent()).includes('Fliesen'), 'Überschrift Fliesen über den Positionen');
   await page.click('#fdlg .steps [data-step="0"]'); await page.click('#fdlg .seg2 label:has-text("Abholung")'); await page.waitForTimeout(100); await page.click('#fdlg .steps [data-step="2"]');
   const pap = await page.locator('#fdlg .papier').textContent();
   pruefe(pap.includes('Abholung in Bornheim von:') && pap.includes('Gesamtgewicht der Ware ca. 1.880 kg') && pap.includes('Eventualposition (nicht im Angebot enthalten)') && pap.includes('E.P.'), 'Abholung: Überschrift, Gesamtgewicht, Lieferung als Eventualposition');
