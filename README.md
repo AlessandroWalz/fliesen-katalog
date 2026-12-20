@@ -97,4 +97,4 @@ Eigene App-Registrierung (das Notizbuch bleibt unverändert):
 
 ## Ausstellungs-Inventur (ab Version 1.14.0)
 
-Im Bereich „Ausstellung“ startet der Kasten „Inventur“ eine neue Inventur: alle Muster gelten als ungeprüft. Jede Fliese, für die ein QR-Etikett gedruckt wird (oder „Hängt da“ gedrückt wird), ist bestätigt. Die Liste „noch nicht bestätigt“ zeigt, was laut System noch ausgestellt ist; mit einem Knopf werden diese Fliesen rausgenommen (Grund „Inventur …: nicht gefunden“). Nummern bleiben unverändert. Stand in `App/Verleih/ausstellung.json`, Feld `inventur`. Test: `node test/inventur-test.mjs $PWD`.
+Unter „Einstellungen“ (nur für den Besitzer des App-Ordners, ab 1.14.1) startet „Ausstellungs-Inventur“ eine neue Inventur: alle Muster gelten als ungeprüft. Jede Fliese, für die ein QR-Etikett gedruckt wird (oder „Hängt da“ gedrückt wird), ist bestätigt. Die Liste „noch nicht bestätigt“ zeigt, was laut System noch ausgestellt ist; mit einem Knopf werden diese Fliesen rausgenommen (Grund „Inventur …: nicht gefunden“). Nummern bleiben unverändert. Stand in `App/Verleih/ausstellung.json`, Feld `inventur`. Test: `node test/inventur-test.mjs $PWD`.

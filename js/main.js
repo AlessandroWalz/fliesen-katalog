@@ -14,7 +14,7 @@ import * as buero from './buero.js';
 import * as raum from './raum.js';
 import * as zubehoer from './zubehoer.js';
 
-export const VERSION = '1.14.0';
+export const VERSION = '1.14.1';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -379,23 +379,25 @@ function zuletztZeigen() {
 // Kopf des Bereichs Ausstellung: Zahl der Muster und verliehene Muster
 function ausKopf() {
   const n = T.filter(imMuster).length, o = vl.offen().length, u = vl.ueberfaellig().length;
-  return `<h1>Ausstellung</h1><div class="aus-kopf"><div class="aus-z"><b>${n.toLocaleString('de-DE')}</b><span>Fliesen mit Muster in der Ausstellung</span></div><button class="aus-z aus-vl${u ? ' ue' : ''}" id="vl-zeile2"><b>${o}</b><span>${o === 1 ? 'Muster' : 'Muster'} verliehen${u ? ` · <em>${u} überfällig</em>` : ''}</span></button>${invKasten()}</div><div id="inv-frage"></div><h2 class="aus-h">Hersteller</h2>`;
+  return `<h1>Ausstellung</h1><div class="aus-kopf"><div class="aus-z"><b>${n.toLocaleString('de-DE')}</b><span>Fliesen mit Muster in der Ausstellung</span></div><button class="aus-z aus-vl${u ? ' ue' : ''}" id="vl-zeile2"><b>${o}</b><span>${o === 1 ? 'Muster' : 'Muster'} verliehen${u ? ` · <em>${u} überfällig</em>` : ''}</span></button></div><h2 class="aus-h">Hersteller</h2>`;
 }
 // ---------- Ausstellungs-Inventur: starten, durch die Ausstellung gehen (QR-Etikett = bestätigt), offene rausnehmen ----------
+// Starten/Beenden nur in den Einstellungen und nur für Alessandro (Besitzer des App-Ordners), damit niemand aus Versehen drückt (Wunsch 20.12.)
 const invNeu = () => { if (sonder?.titel?.startsWith('Inventur')) invListe(true); else if (K && !sonder) liste(); };  // Ansicht hinter dem Fenster auffrischen
 const invOffen = () => T.filter(t => imMuster(t) && !vl.istBestaetigt(t.id));
 const invOk = () => T.filter(t => t.nr.length && vl.istBestaetigt(t.id)).length;
-function invKasten() {
+function invEinst() {
+  if (!od.istBesitzer()) return '';
   const i = vl.inv();
-  if (!i) return `<button class="aus-z aus-inv" id="inv-start"><b>Inventur</b><span>Neu starten: alle Muster „ungeprüft“</span></button>`;
+  if (!i) return `<h3>Ausstellungs-Inventur</h3><p>Vor dem Auszeichnen starten: alle Muster gelten dann als „ungeprüft“, bis ihr QR-Etikett gedruckt wird.</p><div class="d-fuss"><button class="knopf" id="inv-start">Inventur starten …</button></div><div id="inv-frage"></div>`;
   const ok = invOk(), off = invOffen().length;
-  return `<button class="aus-z aus-inv an" id="inv-liste"><b>${ok} / ${ok + off}</b><span>Inventur seit ${esc(vl.datum(i.start))} bestätigt${off ? ` · <em>${off} offen</em>` : ''}</span></button>`;
+  return `<h3>Ausstellungs-Inventur</h3><p>Läuft seit ${esc(vl.datum(i.start))}: <b>${ok}</b> von ${ok + off} bestätigt, <b>${off}</b> offen.</p><div class="d-fuss"><button class="knopf an" id="inv-liste">Offene anzeigen</button><button class="knopf leise" id="inv-abbr">Inventur abbrechen</button></div>`;
 }
 const invFrage = () => `<div class="inv-frage"><b>Inventur neu starten?</b><p>Alle ${T.filter(imMuster).length} Muster gelten dann als „ungeprüft“. Geh durch die Ausstellung, such jede Fliese und drück „QR-Etikett“ (oder „Hängt da“): dann ist sie bestätigt. Am Ende zeigt die App, was nicht bestätigt wurde. Nummern und Verleih bleiben unverändert.</p><div class="kn"><button class="knopf an" id="inv-ja">Inventur starten</button><button class="knopf" id="inv-nein">Abbrechen</button></div></div>`;
 function invListe(still) {
   const i = vl.inv(); if (!i) { zeigen(); return; }
   const ts = invOffen(), ok = invOk();
-  (still ? x => { sonder = x; liste(); } : sonderListe)({ titel: 'Inventur: noch nicht bestätigt', ts, kopf: `<p class="m inv-info">Inventur seit ${esc(vl.datum(i.start))}${i.von ? ' (' + esc(i.von) + ')' : ''}: <b>${ok}</b> bestätigt, <b>${ts.length}</b> offen. Diese Fliesen stehen laut System noch in der Ausstellung, für sie wurde aber noch kein QR-Etikett gedruckt.</p><div class="kn inv-kn">${ts.length ? `<button class="knopf an" id="inv-raus">Alle ${ts.length} offenen rausnehmen und Inventur beenden</button>` : '<button class="knopf an" id="inv-ende">Inventur beenden</button>'}<button class="knopf leise" id="inv-abbr">Inventur abbrechen (nichts rausnehmen)</button></div><div id="inv-frage"></div>` });
+  (still ? x => { sonder = x; liste(); } : sonderListe)({ titel: 'Inventur: noch nicht bestätigt', ts, kopf: `<p class="m inv-info">Inventur seit ${esc(vl.datum(i.start))}${i.von ? ' (' + esc(i.von) + ')' : ''}: <b>${ok}</b> bestätigt, <b>${ts.length}</b> offen. Diese Fliesen stehen laut System noch in der Ausstellung, für sie wurde aber noch kein QR-Etikett gedruckt.</p><div class="kn inv-kn">${!od.istBesitzer() ? '' : (ts.length ? `<button class="knopf an" id="inv-raus">Alle ${ts.length} offenen rausnehmen und Inventur beenden</button>` : '<button class="knopf an" id="inv-ende">Inventur beenden</button>') + '<button class="knopf leise" id="inv-abbr">Inventur abbrechen (nichts rausnehmen)</button>'}</div>` });
 }
 async function invAktion(fn, text) {
   try { await fn(); toast(text); } catch (e) { toast(e.message); return false; }
@@ -701,6 +703,7 @@ async function einstellungen() {
   <label>Mandant<input id="e-man" value="${esc(k.mandant)}"></label>
   <label>Freigabe-Link des Ordners „App“ (leer = eigenes OneDrive)<input id="e-link" value="${esc(k.ordnerLink)}" placeholder="https://marmorwalzgmbh-my.sharepoint.com/:f:/…"></label>
   <div class="d-fuss"><button class="knopf" id="e-save">Speichern</button></div></details>
+  ${invEinst()}
   <h3>Katalog-Datei</h3><p>Stand: ${K ? esc(new Date(K.stand).toLocaleDateString('de-DE')) + ', ' + kurz(T.length) + ' Fliesen' : 'kein Katalog geladen'}.</p>
   <div class="d-fuss"><label class="knopf" style="flex-direction:row;margin:0;color:var(--text)">Katalog-Datei öffnen<input type="file" id="e-datei" accept=".json,application/json" hidden></label></div>
   <p class="beispiel">Version ${VERSION}</p></div></div>`;
@@ -928,12 +931,12 @@ document.addEventListener('click', async e => {
   if (e.target.closest('#vl-weg')) { verleihAnsicht = false; zeigen(); return; }
   if (e.target.closest('#inv-start')) { $('inv-frage').innerHTML = invFrage(); $('inv-frage').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
   if (e.target.closest('#inv-nein')) { $('inv-frage').innerHTML = ''; return; }
-  if (e.target.closest('#inv-ja')) { if (await invAktion(() => vl.inventurStarten(), 'Inventur gestartet: alle Muster ungeprüft')) zeigen(); return; }
-  if (e.target.closest('#inv-liste')) { invListe(); return; }
+  if (e.target.closest('#inv-ja')) { if (await invAktion(() => vl.inventurStarten(), 'Inventur gestartet: alle Muster ungeprüft')) { zeigen(); einstellungen(); } return; }
+  if (e.target.closest('#inv-liste')) { $('edlg').open && $('edlg').close(); invListe(); return; }
   const ir = e.target.closest('#inv-raus');
   if (ir && !ir.dataset.sicher) { ir.dataset.sicher = '1'; ir.textContent = `Sicher? ${invOffen().length} Fliesen rausnehmen: nochmal tippen`; return; }  // Schutz gegen versehentliches Tippen
   if (e.target.closest('#inv-raus,#inv-ende')) { const ids = invOffen().map(t => t.id); if (await invAktion(() => vl.inventurBeenden(ids), ids.length ? `Inventur beendet: ${ids.length} Fliesen aus der Ausstellung genommen` : 'Inventur beendet')) zeigen(); return; }
-  if (e.target.closest('#inv-abbr')) { if (await invAktion(() => vl.inventurBeenden([]), 'Inventur abgebrochen')) zeigen(); return; }
+  if (e.target.closest('#inv-abbr')) { if (await invAktion(() => vl.inventurBeenden([]), 'Inventur abgebrochen')) { zeigen(); if ($('edlg').open) einstellungen(); } return; }
   if (e.target.closest('#d-inv')) { const id = $('dlg').dataset.id; if (await invAktion(() => vl.bestaetigen(id), 'Inventur: bestätigt')) { invNeu(); detail(id); } return; }
   const k = e.target.closest('.karte,.fw,.zl,.vl-row,.fk2-kopf[data-id]');  // ganze Farbkarte (Bild + Name) öffnet die erste Ausführung
   if (k) { detail(k.dataset.id); return; }

@@ -120,14 +120,15 @@ const wer = async () => (await od.konto())?.name?.split('||')[0].trim() || '';
 export async function rausNehmen(id, grund) { const von = await wer(); await rausAendern(s => { s.raus[id] = { datum: heute(), von, grund: grund || '' }; return s; }); }
 export const wiederAufnehmen = id => rausAendern(s => { delete s.raus[id]; return s; });
 // Inventur starten (alles ungeprüft), Fliese bestätigen, offene Fliesen gesammelt rausnehmen, Inventur beenden
-export async function inventurStarten() { const von = await wer(); await rausAendern(s => ({ ...s, inventur: { start: heute(), von, ok: {} } })); }
+const nurBesitzer = () => { if (!od.istBesitzer()) throw new Error('Die Inventur kann nur Alessandro starten oder beenden.'); };
+export async function inventurStarten() { nurBesitzer(); const von = await wer(); await rausAendern(s => ({ ...s, inventur: { start: heute(), von, ok: {} } })); }
 export async function bestaetigen(id) {
   if (!inventur || inventur.ok?.[id]) return false;
   const von = await wer();
   await rausAendern(s => { if (s.inventur) { s.inventur.ok = s.inventur.ok || {}; s.inventur.ok[id] = { datum: heute(), von }; delete s.raus[id]; } return s; });
   return true;
 }
-export async function inventurBeenden(rausIds = []) {
+export async function inventurBeenden(rausIds = []) { nurBesitzer();
   const von = await wer(), start = inventur?.start;
   await rausAendern(s => { for (const id of rausIds) if (!s.inventur?.ok?.[id]) s.raus[id] = { datum: heute(), von, grund: 'Inventur ' + datum(start) + ': nicht gefunden' }; s.inventur = null; return s; });
 }
