@@ -40,9 +40,11 @@ const sel = {};
 const nennFormat = f => String(f).replace(/\d+(,\d+)?/g, z => { const n = parseFloat(z.replace(',', '.')); const r = Math.round(n); return n >= 100 && Math.abs(n - r) <= 0.3 ? String(r) : z; });
 const FAC = [['art', 'Art'], ['h', 'Hersteller'], ['s', 'Serie'], ['farbe', 'Farbe'], ['f', 'Format'], ['st', 'Stärke'],
   ['optik', 'Optik'], ['ob', 'Oberfläche'], ['r', 'Rutschhemmung']];
-// Rutschhemmung: im Katalog steht der volle Herstellerwert („R10 A+B“), gefiltert wird nur nach R-Klasse (DIN 51130)
+// Rutschhemmung: voller Herstellerwert („R10“, „R10 A“, „R10 A+B“ …), die Unterteilung ist wichtig (Wunsch Alessandro)
 const R_OHNE = 'ohne Angabe';
-const rKlasse = x => { const m = String(x.r || '').match(/R\s?(\d+)/); return m ? 'R' + m[1] : R_OHNE; };
+const rKlasse = x => String(x.r || '').trim() || R_OHNE;
+// Reihenfolge: R-Zahl, dann ohne Barfußklasse vor A, B, A+B, A+B+C
+const rRang = v => { const m = v.match(/R\s?(\d+)\s*(.*)/); return m ? +m[1] * 100 + ({ '': 0, A: 1, B: 2, 'A+B': 3, 'A+B+C': 4 }[m[2]] ?? 5) : 99999; };
 FAC.forEach(([k]) => sel[k] = new Set());
 const offen = new Set();   // Filtergruppen beim Öffnen zugeklappt
 let anzahl = SEITE, nrArt = 'Fliese';
@@ -192,8 +194,7 @@ function facets() {
     for (const t of T) if (passt(t, k)) new Set(werte(t, k)).forEach(v => cnt[v] = (cnt[v] || 0) + 1);
     const alle = [...new Set(T.flatMap(t => werte(t, k)))];
     const num = k === 'f' || k === 'st';
-    const rang = v => v === R_OHNE ? 999 : k === 'r' ? parseInt(v.slice(1)) : 0;
-    alle.sort((a, b) => k === 'r' ? rang(a) - rang(b) || a.localeCompare(b) : num ? (parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')) || a.localeCompare(b)) : a.localeCompare(b, 'de'));
+    alle.sort((a, b) => k === 'r' ? rRang(a) - rRang(b) || a.localeCompare(b) : num ? (parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')) || a.localeCompare(b)) : a.localeCompare(b, 'de'));
     const zeigen = alle.filter(v => cnt[v] || sel[k].has(v));
     const viele = zeigen.length > 40 && !sel[k].size;
     return `<details class="f" data-k="${k}" ${offen.has(k) ? 'open' : ''}><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>${l}<span class="n${sel[k].size ? ' gew' : ''}">${sel[k].size ? esc([...sel[k]].join(', ')) : ''}</span></summary><div class="opts">${(viele ? zeigen.filter(v => cnt[v] >= 1).slice(0, 60) : zeigen).map(v => `<button class="chip ${sel[k].has(v) ? 'an' : ''}" data-k="${k}" data-v="${esc(v)}">${k === 'farbe' ? `<span class="sw" style="background:${COL[v] || '#888'}"></span>` : ''}${esc(v)} <span class="z">${cnt[v] || 0}</span></button>`).join('')}${viele ? '<span class="z" style="padding:8px">… Suche nutzen, um weiter einzugrenzen</span>' : ''}</div></details>`;
