@@ -305,7 +305,7 @@ async function klick(e) {
   if (b.dataset.vstep != null) { schritt = +b.dataset.vstep; panel = null; zeigen(); d.querySelector('.d-body').scrollTop = 0; return; }
   if (b.dataset.panel != null) { panel = b.dataset.panel || null; zeigen(); d.querySelector('.d-body').scrollTop = 0; panelLaden(); return; }
   if (b.dataset.neu) { const r = R.neuerRaum(R.TYPEN[b.dataset.neu].name, b.dataset.neu); P.raeume.push(r); fertig(); return; }
-  if (b.id === 'v-neu') { if (P.raeume.length && !confirmFrei()) return; P = neuesProjekt(); kunde = { ...KUNDE_LEER, berater: kunde.berater, zeichen: kunde.zeichen }; angebotsNr = ''; fertig(); return; }
+  if (b.id === 'v-neu') { if (P.raeume.length && !b.dataset.sicher) { b.dataset.sicher = '1'; b.textContent = 'Wirklich alles löschen? Nochmal tippen'; b.classList.add('an'); setTimeout(() => { if (b.isConnected) { delete b.dataset.sicher; b.textContent = 'Neu beginnen'; b.classList.remove('an'); } }, 4000); return; } P = neuesProjekt(); kunde = { ...KUNDE_LEER, berater: kunde.berater, zeichen: kunde.zeichen }; angebotsNr = ''; fertig(); return; }
   if (b.dataset.plus) { const [ri, k] = b.dataset.plus.split('|'); (P.raeume[ri].zeilen[k] ||= []).push({ id: R.uid(), t: '' }); fertig(); d.querySelector(`.v-f[data-r="${ri}"][data-p="${k}"]:last-of-type`)?.focus(); const l = [...d.querySelectorAll(`.v-f[data-r="${ri}"][data-p="${k}"]`)].pop(); l?.focus(); return; }
   if (b.dataset.wegZ) { const [ri, k, zi] = b.dataset.wegZ.split('|'); const zs = P.raeume[ri].zeilen[k]; zs.splice(+zi, 1); if (!zs.length) zs.push({ id: R.uid(), t: '' }); fertig(); return; }
   if (b.dataset.wegR != null) { P.raeume.splice(+b.dataset.wegR, 1); fertig(); return; }
@@ -344,7 +344,6 @@ async function klick(e) {
   if (b.id === 'v-pr-sp') { preiseSpeichern(); return; }
   if (b.id === 'v-pr-dl') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([preisText()], { type: 'application/json' })); a.download = 'verlegung.json'; a.click(); return; }
 }
-const confirmFrei = () => window.confirm('Alle Räume und Eingaben dieser Kalkulation löschen?');
 function fertig() { speichern(); zeigen(); }
 async function panelLaden() {
   if (panel === 'notizbuch' && !panelDaten.nb) {
