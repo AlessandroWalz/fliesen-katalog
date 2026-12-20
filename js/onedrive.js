@@ -110,11 +110,13 @@ async function graph(pfad, { methode = 'GET', body, kopf = {}, roh = false, ok40
 }
 
 // Ordner "App" finden: zuerst im eigenen OneDrive (Alessandro), sonst über den Freigabe-Link (alle Mitarbeiter)
-let ordnerPfad;
+let ordnerPfad, besitzer = false;
+// true, wenn der App-Ordner im eigenen OneDrive liegt (Alessandro): nur dann darf geschrieben werden (Lager, Projektfotos)
+export const istBesitzer = () => besitzer;
 async function appOrdner() {
   if (ordnerPfad) return ordnerPfad;
   const eigen = await graph(`/me/drive/root:/${EIGENER_ORDNER.split('/').map(encodeURIComponent).join('/')}?$select=id,parentReference`, { ok404: true });
-  if (eigen) return (ordnerPfad = `/drives/${eigen.parentReference.driveId}/items/${eigen.id}`);
+  if (eigen) { besitzer = true; return (ordnerPfad = `/drives/${eigen.parentReference.driveId}/items/${eigen.id}`); }
   const link = konfig().ordnerLink;
   const fehler = t => Object.assign(new Error(t), { katalogZugriff: true });
   if (!link) throw fehler('Katalog-Ordner nicht gefunden. Bitte Freigabe-Link in den Einstellungen eintragen.');
@@ -241,4 +243,42 @@ export async function kalkListe() {
 export async function kalkLaden(name) {
   const r = await graph(`/me/drive/root:/${KALK.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(name)}:/content`, { roh: true });
   return r.json();
+}
+
+// Bild oder andere Datei in den App-Ordner hochladen (z. B. Projektfotos referenzen/…). Klappt nur mit Schreibrecht
+// auf den Ordner (Besitzer Alessandro); alle anderen bekommen Fehler 403.
+export async function ladeHochInApp(name, blob, typ = 'application/octet-stream') {
+  const basis = await appOrdner();
+  const it = await graph(`${basis}:/${name.split('/').map(encodeURIComponent).join('/')}:/content`, { methode: 'PUT', body: blob, kopf: { 'Content-Type': typ } });
+  return it?.eTag || '';
+}
+
+// ---------- Angebots-Daten, Vorlagen (eigenes OneDrive, neben den PDFs) ----------
+// "MW Fliesen-Angebote/Daten/<Nr>.json": Warenkorb, Optionen, Kunde, Summen, Status. Damit gibt es die Angebotsliste,
+// Kopieren, Nachfassen, Bestellung und die Auswertung. Liegt wie die PDFs nur im eigenen Firmen-OneDrive.
+// "MW Fliesen-Angebote/Vorlagen/<Name>.json": Warenkorb ohne Kunde (z. B. „Standardbad“).
+const pfadEigen = (...t) => `/me/drive/root:/${[ANGEBOTE, ...t].map(encodeURIComponent).join('/')}`;
+export async function eigenSpeichern(ordner, name, text) {
+  const it = await graph(pfadEigen(ordner, name) + ':/content', { methode: 'PUT', body: text, kopf: { 'Content-Type': 'application/json' } });
+  return it?.eTag || '';
+}
+export async function eigenListe(ordner) {
+  let url = pfadEigen(ordner) + ':/children?$select=name,lastModifiedDateTime,size&$top=999', alle = [];
+  while (url) {
+    const r = await graph(url, { ok404: true });
+    if (!r) break;
+    alle.push(...r.value.filter(i => i.name.endsWith('.json')));
+    url = r['@odata.nextLink'] || '';
+  }
+  return alle.sort((a, b) => String(b.lastModifiedDateTime).localeCompare(a.lastModifiedDateTime));
+}
+export async function eigenLaden(ordner, name) {
+  const r = await graph(pfadEigen(ordner, name) + ':/content', { roh: true, ok404: true });
+  return r ? r.json() : null;
+}
+export async function eigenLoeschen(ordner, name) { await graph(pfadEigen(ordner, name), { methode: 'DELETE', ok404: true }); }
+// Web-Link einer Angebots-PDF (zum Öffnen aus der Liste)
+export async function angebotLink(dateiname) {
+  const it = await graph(pfadEigen(dateiname) + '?$select=webUrl', { ok404: true });
+  return it?.webUrl || '';
 }

@@ -3,6 +3,7 @@
 // Preise netto, am Ende Summe, 19 % MwSt., Endsumme, Zahlungsbedingungen und Unterschriftsfeld.
 // aufbau() liefert die Zeilen für die Vorschau in der App und für das PDF (jsPDF), damit beide gleich sind.
 import { eur } from './fracht.js';
+import qrcode from '../vendor/qrcode.mjs';
 
 const B = 595.28, H = 841.89;
 const LINKS = 58, RECHTS = B - 42, INFO_X = 364, INFO_W = 84;  // Maße aus der Vorlage 26-3692-AN
@@ -87,6 +88,7 @@ export function aufbau(r, o, kunde) {
     const rm = (p.raum || '').trim();
     if (rm && rm !== raum) zeilen.push({ art: 'kopf', text: rm, stil: 'b' });
     raum = rm || raum;
+    if (p.z) { pos(p.m2, p.z.e || 'Stk', p.z.text?.length ? p.z.text : [p.z.name], rund(p.vkn)); continue; }  // eigene Position (Material, Lagerware)
     if (bez === 'nummer' && !nrBezeichnung(p.t) && !ohneNr.includes(p.t.id)) ohneNr.push(p.t.id);
     pos(p.m2, p.fm.e || 'm²', beschreibung(p, bez), rund(p.vkn), false, { id: p.t.id, v: p.t.img || 0 });
   }
@@ -224,6 +226,16 @@ export function seiten(daten, bilder) {
   y += 12; linie(LINKS, y, 492, 0.5); y += 11;
   text('Ort, Datum', LINKS, y); text('Unterschrift Auftraggeber', 248, y);
 
+  // ---------- Annehmen per Mail: QR-Code + Link, öffnet beim Kunden eine fertige Mail an den Berater (keine Webseite, kein Zugang zur App) ----------
+  if (daten.annehmen) {
+    if (y + 100 > H - FUSS_H - 8) { kopfFolge(); y += 10; } else y += 34;
+    op({ t: 'qr', text: daten.annehmen, x: LINKS, y: y - 8, g: 66 });
+    text('Angebot annehmen per E-Mail', LINKS + 80, y + 6, { fett: true, size: 10.5 });
+    const zz = umbrechen('QR-Code mit dem Handy scannen oder hier tippen: Es öffnet sich eine fertige E-Mail an Ihren Berater. Absenden genügt, wir melden uns mit der Auftragsbestätigung.', RECHTS - LINKS - 80, 9.5);
+    zz.forEach((t, j) => op({ t: 'text', s: t, x: LINKS + 80, y: y + 20 + j * 11, fett: false, size: 9.5, farbe: 60, rechts: false, link: daten.annehmen }));
+    y += 70;
+  }
+
   // ---------- Bilderblatt: je Fliesen-Position ein Bild, darüber Pos.-Nr. und Bezeichnung wie im Angebot (3 × 2 je Seite) ----------
   const fl = a.bildblatt ? a.zeilen.filter(z => z.art === 'pos' && z.bild) : [];
   const SP = 3, ZE = 2, LUECKE = 16, W = (RECHTS + 2 - LINKS - LUECKE * (SP - 1)) / SP, TZ = 4, TS = 10, ZH = 14 + TZ * TS + W + 22;
@@ -242,7 +254,28 @@ export function seiten(daten, bilder) {
     tz.forEach((t, j) => text(t, x, y0 + 12 + j * TS, { size: 8.5 }));
     op({ t: 'bild', id: z.bild.id, v: z.bild.v, x, y: y0 + 14 + TZ * TS - 6, w: W, h: W });
   });
+  // ---------- Projektfotos (eigene verlegte Projekte), 2 × 2 je Seite ----------
+  const refs = daten.refs || [];
+  refs.forEach((f, i) => {
+    if (i % 4 === 0) {
+      blaetter.push([]); seite++; rahmen();
+      adresse.slice(0, 2).forEach((zz, j) => text(zz, LINKS + 13, 164 + j * 11));
+      text('Angebotsnummer  : ' + daten.nummer, INFO_X, 164); text('Seite ' + seite, INFO_X, 177);
+      text('So sieht es verlegt aus: Projekte von Marmor-Walz', LINKS, 236, { fett: true, size: 11 });
+    }
+    const zw = (RECHTS + 2 - LINKS - 16) / 2, zh = 230, x0 = LINKS + (i % 2) * (zw + 16), y0 = 252 + (Math.floor(i / 2) % 2) * (zh + 30);
+    const sk = Math.min(zw / f.b, zh / f.h), w = f.b * sk, h = f.h * sk;
+    op({ t: 'foto', url: f.url, x: x0 + (zw - w) / 2, y: y0, w, h });
+    if (f.titel) text(f.titel, x0, y0 + zh + 13, { size: 8.5, farbe: 80 });
+  });
   return blaetter;
+}
+// QR als Vektor-Rechtecke (scharf beim Druck); auch für die Vorschau als SVG
+export function qrModule(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q; }
+export function qrSvg(text) {
+  const q = qrModule(text), n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c} ${r}h1v1h-1z`;
+  return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`;
 }
 export const BLATT = { B, H, KOPF_H, FUSS_H };
 
@@ -260,8 +293,15 @@ export function erstelle(daten, bilder) {
         if (d) doc.addImage(d, 'JPEG', o.x, o.y, o.w, o.h, 'f-' + o.id, 'FAST');
         else { doc.setFillColor(238, 238, 238); doc.rect(o.x, o.y, o.w, o.h, 'F'); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(140); doc.text('Bild folgt', o.x + o.w / 2, o.y + o.h / 2, { align: 'center' }); }
       }
+      else if (o.t === 'qr') {
+        const q = qrModule(o.text), n = q.getModuleCount(), m = o.g / (n + 4);
+        doc.setFillColor(255, 255, 255); doc.rect(o.x, o.y, o.g, o.g, 'F'); doc.setFillColor(0, 0, 0);
+        for (let r = 0; r < n; r++) { let c = 0; while (c < n) { if (!q.isDark(r, c)) { c++; continue; } const s0 = c; while (c < n && q.isDark(r, c)) c++; doc.rect(o.x + (2 + s0) * m, o.y + (2 + r) * m, (c - s0) * m + 0.01, m + 0.01, 'F'); } }
+        doc.link(o.x, o.y, o.g, o.g, { url: o.text });
+      }
+      else if (o.t === 'foto') doc.addImage(o.url, 'JPEG', o.x, o.y, o.w, o.h, undefined, 'FAST');
       else if (o.t === 'linie') { doc.setDrawColor(0); doc.setLineWidth(o.w); doc.line(o.x1, o.y, o.x2, o.y); }
-      else { doc.setFont('helvetica', o.fett ? 'bold' : 'normal'); doc.setFontSize(o.size); doc.setTextColor(o.farbe); doc.text(o.s, o.x, o.y, o.rechts ? { align: 'right' } : undefined); }
+      else { doc.setFont('helvetica', o.fett ? 'bold' : 'normal'); doc.setFontSize(o.size); doc.setTextColor(o.farbe); doc.text(o.s, o.x, o.y, o.rechts ? { align: 'right' } : undefined); if (o.link) doc.link(o.x, o.y - o.size, doc.getTextWidth(o.s), o.size * 1.3, { url: o.link }); }
     }
   });
   return doc.output('blob');

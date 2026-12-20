@@ -75,7 +75,7 @@ if (!process.env.KATALOG) {
   await page.click('#d-korb');
   pruefe(await page.locator('#fdlg[open]').count() === 1 && await page.locator('#dlg[open]').count() === 0, 'Warenkorb-Knopf öffnet den Warenkorb');
   await page.setViewportSize({ width: 1300, height: 500 });
-  const sc = await page.evaluate(() => { const b = document.querySelector('#fdlg .d-body'); b.scrollTop = 300; return b.scrollTop; });
+  const sc = await page.evaluate(() => { const b = document.querySelector('#fdlg .d-body'); document.querySelector('#o-zeit').scrollIntoView({ block: 'center' }); return b.scrollTop; });  // Knopf sichtbar, sonst scrollt Playwright selbst
   await page.click('#o-zeit'); await page.click('#o-zeit'); await page.waitForTimeout(100);
   pruefe(sc > 0 && await page.evaluate(() => document.querySelector('#fdlg .d-body').scrollTop) === sc, 'Antippen im Warenkorb springt nicht nach oben');
   await page.setViewportSize({ width: 1300, height: 900 });
