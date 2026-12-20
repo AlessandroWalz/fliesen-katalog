@@ -94,3 +94,7 @@ Eigene App-Registrierung (das Notizbuch bleibt unverändert):
 ## Tests
 `node test/smoke.mjs` (Playwright + Chrome): Suche, Filter, Nummern, 2 cm, Warenkorb, Fracht, Angebots-PDF. Nur erfundene Testdaten.
 `KATALOG=<katalog.json> BILDER=<bilder/klein> node test/zusatz-test.mjs`: Zusätze 1.13 (Ähnliche, Merkliste, Vergleich, Beispielraum, Fotosuche, Zubehör, Büro).
+
+## Ausstellungs-Inventur (ab Version 1.14.0)
+
+Im Bereich „Ausstellung“ startet der Kasten „Inventur“ eine neue Inventur: alle Muster gelten als ungeprüft. Jede Fliese, für die ein QR-Etikett gedruckt wird (oder „Hängt da“ gedrückt wird), ist bestätigt. Die Liste „noch nicht bestätigt“ zeigt, was laut System noch ausgestellt ist; mit einem Knopf werden diese Fliesen rausgenommen (Grund „Inventur …: nicht gefunden“). Nummern bleiben unverändert. Stand in `App/Verleih/ausstellung.json`, Feld `inventur`. Test: `node test/inventur-test.mjs $PWD`.

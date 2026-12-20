@@ -81,27 +81,33 @@ export async function beraterErinnern() {
 }
 
 // Fliesen, die nicht mehr in der Ausstellung sind (Muster entfernt, Fliese ausgelaufen). Nummern bleiben erhalten.
-// Gemeinsame Datei App/Verleih/ausstellung.json: { raus: { <id>: { datum, von, grund } } }
+// Gemeinsame Datei App/Verleih/ausstellung.json: { raus: { <id>: { datum, von, grund } }, inventur: { start, von, ok: { <id>: { datum, von } } } | null }
+// Inventur: nach dem Start gilt jede Fliese als „ungeprüft“, bis für sie ein QR-Etikett gedruckt oder sie bestätigt wird.
 const RAUS = 'Verleih/ausstellung.json';
-let raus = {}, rausEtag = '';
+let raus = {}, inventur = null, rausEtag = '';
 export const istRaus = id => !!raus[id];
 export const rausInfo = id => raus[id];
-export async function rausAusCache() { const c = await db.hole('ausstellung'); if (c) { raus = c.raus || {}; rausEtag = c.etag || ''; } }
+export const inv = () => inventur;
+export const istBestaetigt = id => !!inventur?.ok?.[id];
+const setzeStand = j => { raus = j.raus || {}; inventur = j.inventur || null; };
+const cacheSchreiben = () => db.setze('ausstellung', { raus, inventur, etag: rausEtag });
+export async function rausAusCache() { const c = await db.hole('ausstellung'); if (c) { setzeStand(c); rausEtag = c.etag || ''; } }
 export async function rausLaden(immer = false) {
   const r = await od.holeAusApp(RAUS, immer ? '' : rausEtag);
-  if (r.fehlt) { const war = Object.keys(raus).length; raus = {}; rausEtag = ''; await db.setze('ausstellung', { raus, etag: '' }); return !!war; }
+  if (r.fehlt) { const war = Object.keys(raus).length || inventur; raus = {}; inventur = null; rausEtag = ''; await cacheSchreiben(); return !!war; }
   if (!r.neu) return false;
-  raus = JSON.parse(await r.blob.text()).raus || {}; rausEtag = r.etag; await db.setze('ausstellung', { raus, etag: rausEtag });
+  setzeStand(JSON.parse(await r.blob.text())); rausEtag = r.etag; await cacheSchreiben();
   return true;
 }
+// fn bekommt eine Kopie { raus, inventur } und gibt den neuen Stand zurück
 async function rausAendern(fn) {
   if (!(await od.konto())) throw new Error('Bitte zuerst anmelden.');
   for (let v = 0; v < 3; v++) {
     await rausLaden(true);
-    const neu = fn({ ...raus });
+    const neu = fn(structuredClone({ raus, inventur }));
     try {
-      rausEtag = await od.speichereInApp(RAUS, JSON.stringify({ hinweis: 'Fliesen, die nicht mehr in der Ausstellung sind. Bitte nur über die App ändern.', raus: neu }, null, 1), rausEtag || '');
-      raus = neu; await db.setze('ausstellung', { raus, etag: rausEtag }); return;
+      rausEtag = await od.speichereInApp(RAUS, JSON.stringify({ hinweis: 'Fliesen, die nicht mehr in der Ausstellung sind, und die laufende Ausstellungs-Inventur. Bitte nur über die App ändern.', raus: neu.raus, inventur: neu.inventur || null }, null, 1), rausEtag || '');
+      setzeStand(neu); await cacheSchreiben(); return;
     } catch (e) {
       if (e.status === 412 || e.status === 409) continue;
       if (e.status === 403 || e.status === 401) throw new Error('Keine Schreibrechte im Ordner „App/Verleih“. Bitte bei Alessandro melden.');
@@ -110,5 +116,18 @@ async function rausAendern(fn) {
   }
   throw new Error('Speichern hat nicht geklappt, bitte nochmal versuchen.');
 }
-export async function rausNehmen(id, grund) { const kt = await od.konto(); await rausAendern(r => ({ ...r, [id]: { datum: heute(), von: kt?.name?.split('||')[0].trim() || '', grund: grund || '' } })); }
-export const wiederAufnehmen = id => rausAendern(r => { delete r[id]; return r; });
+const wer = async () => (await od.konto())?.name?.split('||')[0].trim() || '';
+export async function rausNehmen(id, grund) { const von = await wer(); await rausAendern(s => { s.raus[id] = { datum: heute(), von, grund: grund || '' }; return s; }); }
+export const wiederAufnehmen = id => rausAendern(s => { delete s.raus[id]; return s; });
+// Inventur starten (alles ungeprüft), Fliese bestätigen, offene Fliesen gesammelt rausnehmen, Inventur beenden
+export async function inventurStarten() { const von = await wer(); await rausAendern(s => ({ ...s, inventur: { start: heute(), von, ok: {} } })); }
+export async function bestaetigen(id) {
+  if (!inventur || inventur.ok?.[id]) return false;
+  const von = await wer();
+  await rausAendern(s => { if (s.inventur) { s.inventur.ok = s.inventur.ok || {}; s.inventur.ok[id] = { datum: heute(), von }; delete s.raus[id]; } return s; });
+  return true;
+}
+export async function inventurBeenden(rausIds = []) {
+  const von = await wer(), start = inventur?.start;
+  await rausAendern(s => { for (const id of rausIds) if (!s.inventur?.ok?.[id]) s.raus[id] = { datum: heute(), von, grund: 'Inventur ' + datum(start) + ': nicht gefunden' }; s.inventur = null; return s; });
+}

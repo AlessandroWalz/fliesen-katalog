@@ -614,6 +614,14 @@ details.f summary .n.gew,.mehrf summary .n.gew{color:var(--primary);font-weight:
 .aus-vl:hover{border-color:var(--input-border)}
 .aus-vl.ue{border-color:color-mix(in srgb,var(--danger) 50%,transparent)}
 .aus-h{font-size:18px;margin:0 0 12px}
+.aus-inv:hover{border-color:var(--input-border)}
+.aus-inv.an{border-color:color-mix(in srgb,var(--primary) 60%,transparent)}
+.inv-frage{border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:14px 18px;margin:-8px 0 22px;max-width:640px}
+.inv-frage p{color:var(--muted);font-size:14px;margin:6px 0 12px}
+.inv-frage .kn,.inv-kn{display:flex;gap:10px;flex-wrap:wrap}
+.inv-info{color:var(--muted);max-width:760px}
+.inv-kn{margin:0 0 18px}
+.inv-ok{align-self:center;color:var(--primary);font-weight:600;font-size:14px;padding:0 6px}
 @media(max-width:820px){.aus-z{min-width:0;flex:1;padding:12px 14px}.aus-z b{font-size:24px}.ln span{font-size:10.5px}}
 .vl-kurz.raus{border-color:var(--border);background:var(--surface-2)}
 .vl-kurz.raus .vl-p{background:var(--muted)}

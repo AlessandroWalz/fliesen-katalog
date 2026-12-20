@@ -14,7 +14,7 @@ import * as buero from './buero.js';
 import * as raum from './raum.js';
 import * as zubehoer from './zubehoer.js';
 
-export const VERSION = '1.13.0';
+export const VERSION = '1.14.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -379,7 +379,27 @@ function zuletztZeigen() {
 // Kopf des Bereichs Ausstellung: Zahl der Muster und verliehene Muster
 function ausKopf() {
   const n = T.filter(imMuster).length, o = vl.offen().length, u = vl.ueberfaellig().length;
-  return `<h1>Ausstellung</h1><div class="aus-kopf"><div class="aus-z"><b>${n.toLocaleString('de-DE')}</b><span>Fliesen mit Muster in der Ausstellung</span></div><button class="aus-z aus-vl${u ? ' ue' : ''}" id="vl-zeile2"><b>${o}</b><span>${o === 1 ? 'Muster' : 'Muster'} verliehen${u ? ` · <em>${u} überfällig</em>` : ''}</span></button></div><h2 class="aus-h">Hersteller</h2>`;
+  return `<h1>Ausstellung</h1><div class="aus-kopf"><div class="aus-z"><b>${n.toLocaleString('de-DE')}</b><span>Fliesen mit Muster in der Ausstellung</span></div><button class="aus-z aus-vl${u ? ' ue' : ''}" id="vl-zeile2"><b>${o}</b><span>${o === 1 ? 'Muster' : 'Muster'} verliehen${u ? ` · <em>${u} überfällig</em>` : ''}</span></button>${invKasten()}</div><div id="inv-frage"></div><h2 class="aus-h">Hersteller</h2>`;
+}
+// ---------- Ausstellungs-Inventur: starten, durch die Ausstellung gehen (QR-Etikett = bestätigt), offene rausnehmen ----------
+const invNeu = () => { if (sonder?.titel?.startsWith('Inventur')) invListe(true); else if (K && !sonder) liste(); };  // Ansicht hinter dem Fenster auffrischen
+const invOffen = () => T.filter(t => imMuster(t) && !vl.istBestaetigt(t.id));
+const invOk = () => T.filter(t => t.nr.length && vl.istBestaetigt(t.id)).length;
+function invKasten() {
+  const i = vl.inv();
+  if (!i) return `<button class="aus-z aus-inv" id="inv-start"><b>Inventur</b><span>Neu starten: alle Muster „ungeprüft“</span></button>`;
+  const ok = invOk(), off = invOffen().length;
+  return `<button class="aus-z aus-inv an" id="inv-liste"><b>${ok} / ${ok + off}</b><span>Inventur seit ${esc(vl.datum(i.start))} bestätigt${off ? ` · <em>${off} offen</em>` : ''}</span></button>`;
+}
+const invFrage = () => `<div class="inv-frage"><b>Inventur neu starten?</b><p>Alle ${T.filter(imMuster).length} Muster gelten dann als „ungeprüft“. Geh durch die Ausstellung, such jede Fliese und drück „QR-Etikett“ (oder „Hängt da“): dann ist sie bestätigt. Am Ende zeigt die App, was nicht bestätigt wurde. Nummern und Verleih bleiben unverändert.</p><div class="kn"><button class="knopf an" id="inv-ja">Inventur starten</button><button class="knopf" id="inv-nein">Abbrechen</button></div></div>`;
+function invListe(still) {
+  const i = vl.inv(); if (!i) { zeigen(); return; }
+  const ts = invOffen(), ok = invOk();
+  (still ? x => { sonder = x; liste(); } : sonderListe)({ titel: 'Inventur: noch nicht bestätigt', ts, kopf: `<p class="m inv-info">Inventur seit ${esc(vl.datum(i.start))}${i.von ? ' (' + esc(i.von) + ')' : ''}: <b>${ok}</b> bestätigt, <b>${ts.length}</b> offen. Diese Fliesen stehen laut System noch in der Ausstellung, für sie wurde aber noch kein QR-Etikett gedruckt.</p><div class="kn inv-kn">${ts.length ? `<button class="knopf an" id="inv-raus">Alle ${ts.length} offenen rausnehmen und Inventur beenden</button>` : '<button class="knopf an" id="inv-ende">Inventur beenden</button>'}<button class="knopf leise" id="inv-abbr">Inventur abbrechen (nichts rausnehmen)</button></div><div id="inv-frage"></div>` });
+}
+async function invAktion(fn, text) {
+  try { await fn(); toast(text); } catch (e) { toast(e.message); return false; }
+  return true;
 }
 // Schalter in der Filterspalte und Knopf „Ausstellung“ in der Leiste zeigen denselben Zustand
 function musterZaehlen() { $('mu-n').textContent = T.filter(imMuster).length.toLocaleString('de-DE'); $('mu').checked = nurMuster; $('mu-zeile').classList.toggle('an', nurMuster); if (!$('fdlg').open) navAktiv(nurMuster ? 'nav-aus' : 'nav-kat'); }
@@ -430,7 +450,7 @@ function detail(id) {
   <div class="d-formate"><div class="d-tabelle"><div class="eig"><div><span>Farbe</span>${esc(t.farbe)}</div><div><span>Optik</span>${esc(t.optik)}</div><div><span>Formate</span>${t.fm.length}</div><div><span>Fracht</span>${esc(ab)}</div></div>
   <table><thead><tr><th>Format cm</th><th class="r">Stärke</th><th>Oberfläche</th><th class="r">VK</th><th class="r ekc">EK netto</th><th class="r ekc">Marge</th><th class="r">Menge</th></tr></thead><tbody>${reihen(t).map(([x, j, kopf]) => `${kopf ? `<tr class="gr"><td colspan="7">${esc(kopf)}</td></tr>` : ''}<tr><td data-l="Format"${x.img ? ' class="mit-teil"' : ''}>${x.img ? `<button class="t-bild" data-gross="${esc(t.id)}" data-i="${j}" aria-label="Bild ${esc(x.typ || '')} groß">${bildTag('teil/' + x.img, 1, x.typ || '')}</button>` : ''}${x.typ ? `<b>${esc(x.typ)}</b> ` : ''}${esc(x.f)}${x.code ? `<span class="ekr">${esc(x.code)}</span>` : ''}</td><td data-l="Stärke" class="r">${mm(x.st)}</td><td data-l="Oberfläche">${esc(x.ob)}${x.r ? ' · ' + esc(x.r) : ''}</td><td data-l="VK/${ein(x)}" class="r"><b>${eur(x.vk)}</b><span class="netto">je ${ein(x)} · ${eur(x.vk / MWST)} netto</span></td><td data-l="EK netto/${ein(x)}" class="r ekc" title="${esc(x.regel || '')}">${eur(x.ek)}${x.ek_pal ? `<span class="ekr">Pal. ${eur(x.ek_pal)}</span>` : ''}</td><td data-l="Marge" class="r ekc marge">${Math.round(marge(x) * 100)} %</td><td data-l="Menge" class="r"><span class="mk"><input class="mq" data-i="${j}" inputmode="decimal" placeholder="${ein(x)}" aria-label="Menge in ${ein(x)}"><button class="inkorb ${korb.some(k => k.id === t.id && k.i === j) ? 'drin' : ''}" data-i="${j}">In den Warenkorb</button></span></td></tr>`).join('')}</tbody></table></div>${t.img ? `<figure class="d-bild"><button data-gross="${esc(t.id)}" aria-label="Bild groß anzeigen">${tBild(t, 'hoch')}</button><figcaption>Originalbild ${esc(t.h)} · antippen für Vollbild</figcaption></figure>` : ''}</div>
   ${zusatz.detailAbschnitte(t)}<p class="netto ek" style="margin:8px 0 0">EK = Kommission unter 1 Palette nach Konditionen 2026 (Regel beim Überfahren). ${t.fm.some(fracht.geschaetzt) ? 'Gewicht teils geschätzt.' : ''}</p>
-  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-raum">Im Raum ansehen</button><button class="knopf" id="d-muster">Muster anfordern</button><button class="knopf" id="d-qr">QR-Etikett</button><button class="knopf" id="d-kb">Kundenblatt</button>${imMuster(t) && !vl.fuer(t.id) ? '<button class="knopf" id="d-vl">Muster verleihen</button>' : ''}${imMuster(t) && !vl.fuer(t.id) ? '<button class="knopf leise" id="d-raus">Aus der Ausstellung nehmen</button>' : ''}<button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p><div id="d-vlform"></div></div></div></div>`;
+  <div class="d-fuss">${t.pdf ? `<a class="knopf" href="${esc(t.pdf)}" target="_blank" rel="noopener">Katalog (PDF)</a>` : ''}<button class="knopf" id="d-raum">Im Raum ansehen</button><button class="knopf" id="d-muster">Muster anfordern</button><button class="knopf" id="d-qr">QR-Etikett</button>${vl.inv() && imMuster(t) ? (vl.istBestaetigt(t.id) ? '<span class="inv-ok">✓ Inventur bestätigt</span>' : '<button class="knopf" id="d-inv">Hängt da</button>') : ''}<button class="knopf" id="d-kb">Kundenblatt</button>${imMuster(t) && !vl.fuer(t.id) ? '<button class="knopf" id="d-vl">Muster verleihen</button>' : ''}${imMuster(t) && !vl.fuer(t.id) ? '<button class="knopf leise" id="d-raus">Aus der Ausstellung nehmen</button>' : ''}<button class="knopf" id="d-fr">Zum Warenkorb</button></div><p class="m" id="d-qrmsg"></p><div id="d-vlform"></div></div></div></div>`;
   $('dlg').dataset.id = id;
   $('dlg').classList.toggle('mit-bild', !!t.img);
   if (!$('dlg').open) $('dlg').showModal();
@@ -852,7 +872,8 @@ async function etikettErstellen(id, art, wahl) {
   try { msg.textContent = hatteNr ? '' : 'Neue Nummer wird vergeben …'; nr = await nummerFuer(t, a); }
   catch (e) { msg.textContent = e.message; return; }
   if (JSON.stringify(t.nr) !== vorher) detail(id);  // neue Nummer / Ausführung gleich oben anzeigen
-  if (art === 'qr' && vl.istRaus(id)) vl.wiederAufnehmen(id).then(() => { toast('Wieder in der Ausstellung'); zeigen(); if ($('dlg').open && $('dlg').dataset.id === id) { const m = $('d-qrmsg').innerHTML; detail(id); $('d-qrmsg').innerHTML = m; } }).catch(() => {});  // neues Etikett = Muster hängt wieder
+  if (art === 'qr' && vl.inv()) vl.bestaetigen(id).then(neu => { if (!neu) return; toast('Inventur: bestätigt'); invNeu(); if ($('dlg').open && $('dlg').dataset.id === id) { const m = $('d-qrmsg').innerHTML; detail(id); $('d-qrmsg').innerHTML = m; } }).catch(e => toast(e.message));  // Etikett gedruckt = Muster hängt da
+  else if (art === 'qr' && vl.istRaus(id)) vl.wiederAufnehmen(id).then(() => { toast('Wieder in der Ausstellung'); zeigen(); if ($('dlg').open && $('dlg').dataset.id === id) { const m = $('d-qrmsg').innerHTML; detail(id); $('d-qrmsg').innerHTML = m; } }).catch(() => {});  // neues Etikett = Muster hängt wieder
   const blob = art === 'kb' ? await etikett.kundenblatt(t, nr) : etikett.dymo([{ t, nr }]);
   const name = (art === 'kb' ? 'Kundenblatt Nr. ' : 'QR-Etikett Nr. ') + nr.replace(/[\\/:*?"<>|]+/g, ' ') + '.pdf';
   const url = URL.createObjectURL(blob);
@@ -905,6 +926,15 @@ document.addEventListener('click', async e => {
   if (c && K && c.dataset.k) { const s = sel[c.dataset.k]; s.has(c.dataset.v) ? s.delete(c.dataset.v) : s.add(c.dataset.v); zeigen(); return; }
   if (e.target.closest('#vl-zeile,#vl-zeile2') && K) { verleihAnsicht = true; document.body.classList.remove('fo'); liste(); scrollTo(0, 0); return; }
   if (e.target.closest('#vl-weg')) { verleihAnsicht = false; zeigen(); return; }
+  if (e.target.closest('#inv-start')) { $('inv-frage').innerHTML = invFrage(); $('inv-frage').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  if (e.target.closest('#inv-nein')) { $('inv-frage').innerHTML = ''; return; }
+  if (e.target.closest('#inv-ja')) { if (await invAktion(() => vl.inventurStarten(), 'Inventur gestartet: alle Muster ungeprüft')) zeigen(); return; }
+  if (e.target.closest('#inv-liste')) { invListe(); return; }
+  const ir = e.target.closest('#inv-raus');
+  if (ir && !ir.dataset.sicher) { ir.dataset.sicher = '1'; ir.textContent = `Sicher? ${invOffen().length} Fliesen rausnehmen: nochmal tippen`; return; }  // Schutz gegen versehentliches Tippen
+  if (e.target.closest('#inv-raus,#inv-ende')) { const ids = invOffen().map(t => t.id); if (await invAktion(() => vl.inventurBeenden(ids), ids.length ? `Inventur beendet: ${ids.length} Fliesen aus der Ausstellung genommen` : 'Inventur beendet')) zeigen(); return; }
+  if (e.target.closest('#inv-abbr')) { if (await invAktion(() => vl.inventurBeenden([]), 'Inventur abgebrochen')) zeigen(); return; }
+  if (e.target.closest('#d-inv')) { const id = $('dlg').dataset.id; if (await invAktion(() => vl.bestaetigen(id), 'Inventur: bestätigt')) { invNeu(); detail(id); } return; }
   const k = e.target.closest('.karte,.fw,.zl,.vl-row,.fk2-kopf[data-id]');  // ganze Farbkarte (Bild + Name) öffnet die erste Ausführung
   if (k) { detail(k.dataset.id); return; }
   const id = e.target.closest('button,label')?.id;
