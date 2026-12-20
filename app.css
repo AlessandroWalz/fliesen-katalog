@@ -893,3 +893,15 @@ dialog[open]~.z-leiste{display:none}
 /* X im Angebotsfenster immer obenauf und antippbar (iPhone) */
 #fdlg>.d-wrap>.zu{z-index:6}
 @media(max-width:820px){#fdlg.s3>.d-wrap>.zu{position:fixed;top:calc(10px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right));box-shadow:0 2px 10px rgba(0,0,0,.25)}}
+
+/* Rutschhemmung: Info-Knopf „?“ am Filter + Erklärfenster */
+.r-info{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font-size:13px;font-weight:700;line-height:1;flex:none}
+.r-info:hover{border-color:var(--primary);color:var(--primary)}
+#rdlg{max-width:620px;width:calc(100vw - 24px);border:0;border-radius:16px;padding:22px 24px;background:var(--surface);color:var(--text)}
+#rdlg h3{margin:0 40px 10px 0;font-size:19px}
+#rdlg p{margin:12px 0 6px;font-size:15px}
+#rdlg p.u{color:var(--muted);font-size:13px}
+#rdlg table{width:100%;border-collapse:collapse;font-size:14px}
+#rdlg th{text-align:left;color:var(--muted);font-weight:600;padding:4px 8px 4px 0}
+#rdlg td{padding:6px 8px 6px 0;border-top:1px solid var(--border);vertical-align:top}
+#rdlg .zu{position:absolute;top:14px;right:14px}

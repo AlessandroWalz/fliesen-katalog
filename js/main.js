@@ -184,6 +184,22 @@ async function bildGross(id, i) {
   d.innerHTML = `${zu('bzu')}<img src="${u}" alt="${esc(titel)}"><p>${esc(titel)}<span>${x?.img?.endsWith('sockel') ? 'Darstellung: Streifen aus dem Fliesenbild, kein eigenes Herstellerfoto.' : 'Originalbild des Herstellers. Die Farbe kann je nach Bildschirm abweichen.'}</span></p>`;
   d.showModal();
 }
+// Erklärung der Rutschhemmklassen (Knopf „?“ am Filter)
+const R_INFO = [['R9', '6–10°', 'Wohnräume innen, Flure, Eingänge innen'], ['R10', '10–19°', 'Bad, Küche, WC, Keller, Garage'],
+  ['R11', '19–27°', 'Terrasse, Balkon, Eingänge außen, Werkstatt'], ['R12', '27–35°', 'Großküchen, Lebensmittelbetriebe'], ['R13', 'über 35°', 'Schlachtbetriebe, Ölverarbeitung']];
+const BF_INFO = [['A', 'ab 12°', 'Barfußgänge, Umkleiden (meist trocken)'], ['B', 'ab 18°', 'Duschen, bodengleiche Dusche, Beckenumgang'], ['C', 'ab 24°', 'Treppen ins Wasser, Durchschreitebecken']];
+function rInfo() {
+  let d = $('rdlg');
+  if (!d) { d = document.createElement('dialog'); d.id = 'rdlg'; document.body.append(d); d.addEventListener('click', e => { if (e.target === d || e.target.closest('.zu')) d.close(); }); }
+  const tab = (kopf, z) => `<table><thead><tr><th>${kopf}</th><th>Prüfwinkel</th><th>typisch für</th></tr></thead><tbody>${z.map(([a, b, c]) => `<tr><td><b>${a}</b></td><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`;
+  d.innerHTML = `${zu('rzu')}<h3>Rutschhemmung – was bedeuten die Klassen?</h3>
+  <p><b>R9 bis R13</b> = Schuhbereich (DIN 51130, heute DIN EN 16165 B). Je höher die Zahl, desto rutschfester.</p>${tab('Klasse', R_INFO)}
+  <p><b>A, B, C</b> = zusätzlich barfuß im Nassen geprüft (DIN 51097, heute DIN EN 16165 A). Steht nur dabei, wenn der Hersteller das prüfen ließ.</p>${tab('Barfuß', BF_INFO)}
+  <p><b>Beispiel:</b> „R10 A+B“ = im Schuhbereich R10 und barfuß für A und B geeignet, also auch für die bodengleiche Dusche. „R10“ ohne Buchstaben = nur der Schuhbereich wurde geprüft.</p>
+  <p><b>ohne Angabe</b> = der Hersteller nennt keinen Wert (meist poliert, lappato, seidenmatt), daher nicht für nasse oder rutschgefährdete Böden.</p>
+  <p class="u">Werte laut Hersteller (Datenblätter 2026), Richtwerte. Für Gewerbe und öffentliche Bereiche gelten die Vorgaben der DGUV/ASR.</p>`;
+  d.showModal();
+}
 const nrText = t => t.nr.map(n => (n.art === 'Terrasse' ? 'T ' : '') + 'Nr. ' + n.nr).join(' · ');
 
 // Alle Filter direkt sichtbar: Hauptfilter, dann Preis, dann die übrigen
@@ -197,7 +213,7 @@ function facets() {
     alle.sort((a, b) => k === 'r' ? rRang(a) - rRang(b) || a.localeCompare(b) : num ? (parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')) || a.localeCompare(b)) : a.localeCompare(b, 'de'));
     const zeigen = alle.filter(v => cnt[v] || sel[k].has(v));
     const viele = zeigen.length > 40 && !sel[k].size;
-    return `<details class="f" data-k="${k}" ${offen.has(k) ? 'open' : ''}><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>${l}<span class="n${sel[k].size ? ' gew' : ''}">${sel[k].size ? esc([...sel[k]].join(', ')) : ''}</span></summary><div class="opts">${(viele ? zeigen.filter(v => cnt[v] >= 1).slice(0, 60) : zeigen).map(v => `<button class="chip ${sel[k].has(v) ? 'an' : ''}" data-k="${k}" data-v="${esc(v)}">${k === 'farbe' ? `<span class="sw" style="background:${COL[v] || '#888'}"></span>` : ''}${esc(v)} <span class="z">${cnt[v] || 0}</span></button>`).join('')}${viele ? '<span class="z" style="padding:8px">… Suche nutzen, um weiter einzugrenzen</span>' : ''}</div></details>`;
+    return `<details class="f" data-k="${k}" ${offen.has(k) ? 'open' : ''}><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>${l}${k === 'r' ? '<span class="r-info" role="button" tabindex="0" data-rinfo aria-label="Was bedeuten die Klassen?">?</span>' : ''}<span class="n${sel[k].size ? ' gew' : ''}">${sel[k].size ? esc([...sel[k]].join(', ')) : ''}</span></summary><div class="opts">${(viele ? zeigen.filter(v => cnt[v] >= 1).slice(0, 60) : zeigen).map(v => `<button class="chip ${sel[k].has(v) ? 'an' : ''}" data-k="${k}" data-v="${esc(v)}">${k === 'farbe' ? `<span class="sw" style="background:${COL[v] || '#888'}"></span>` : ''}${esc(v)} <span class="z">${cnt[v] || 0}</span></button>`).join('')}${viele ? '<span class="z" style="padding:8px">… Suche nutzen, um weiter einzugrenzen</span>' : ''}</div></details>`;
   };
   $('facets').innerHTML = FAC.filter(([k]) => FAC_HAUPT.includes(k)).map(html).join('');
   const weitere = FAC.filter(([k]) => !FAC_HAUPT.includes(k));
@@ -925,6 +941,7 @@ async function start() {
 // Filter am Handy: Tippen neben die Filterspalte schließt sie (Wunsch 20.12.), ohne dahinter etwas zu öffnen
 document.addEventListener('click', e => { if (document.body.classList.contains('fo') && !e.target.closest('.side,#auf-f')) { document.body.classList.remove('fo'); e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('click', async e => {
+  if (e.target.closest('[data-rinfo]')) { e.preventDefault(); rInfo(); return; }
   const kh = e.target.closest('.kachel');
   if (kh || e.target.closest('.chip,#z-start,#z-serien,#alle,#reset')) verleihAnsicht = false;
   if (kh && K) { if (kh.dataset.h) { sel.h.clear(); sel.h.add(kh.dataset.h); } else { sel.s.clear(); sel.s.add(kh.dataset.s); } zeigen(); scrollTo(0, 0); return; }
@@ -1125,3 +1142,4 @@ $('fdlg').addEventListener('click', e => { if (e.target.closest('.ek-t2')) ekUms
 // Deshalb kurz nach dem Schließen nicht wieder öffnen (Fehler 20.12.: „ich komm nicht mehr raus“).
 let fdlgZu = 0;
 $('fdlg').addEventListener('close', () => { fdlgZu = Date.now(); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-rinfo]')) { e.preventDefault(); rInfo(); } });
