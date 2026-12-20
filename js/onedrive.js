@@ -197,3 +197,48 @@ export async function sendeMailAnMich(betreff, text) {
   await graph('/me/sendMail', { methode: 'POST', kopf: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: { subject: betreff, body: { contentType: 'Text', content: text }, toRecipients: [{ emailAddress: { address: an } }] }, saveToSentItems: false }) });
 }
+
+// ---------- Verlegerechner ----------
+// Aufmaße aus dem Notizbuch NUR LESEN (eigenes OneDrive, Ordner "Notizbuch/notizen", eine JSON-Datei je Notiz).
+// Hier wird nie geschrieben: nur GET, damit das Notizbuch unverändert bleibt. Liefert die neuesten Aufmaß-Notizen.
+const NOTIZBUCH = 'Notizbuch';
+export async function notizbuchAufmasse({ max = 80 } = {}) {
+  let url = `/me/drive/root:/${NOTIZBUCH}/notizen:/children?$select=name,size,lastModifiedDateTime&$top=999`, alle = [];
+  while (url) {
+    const r = await graph(url, { ok404: true });
+    if (!r) { const e = new Error('Im OneDrive gibt es keinen Ordner „Notizbuch“.'); e.status = 404; throw e; }
+    alle.push(...r.value.filter(i => i.name.endsWith('.json')));
+    url = r['@odata.nextLink'] || '';
+  }
+  // neueste zuerst; große Dateien (viele Zeichnungen) sind keine Aufmaße
+  alle = alle.filter(i => i.size < 600e3).sort((a, b) => String(b.lastModifiedDateTime).localeCompare(a.lastModifiedDateTime)).slice(0, max);
+  // Ordnernamen aus index.json (nur für die Anzeige „Ordner › Unterordner“)
+  let ordner = new Map();
+  try { const r = await graph(`/me/drive/root:/${NOTIZBUCH}/index.json:/content`, { roh: true, ok404: true }); if (r) ordner = new Map(((await r.json()).ordner || []).map(f => [f.id, f])); } catch { /* ohne Ordnernamen */ }
+  const pfad = id => { const z = []; for (let f = ordner.get(id), n = 0; f && n < 10; f = ordner.get(f.parentId), n++) z.unshift(f.name); return z.join(' › '); };
+  const aus = [];
+  for (let i = 0; i < alle.length; i += 6) {
+    await Promise.all(alle.slice(i, i + 6).map(async it => {
+      try {
+        const r = await graph(`/me/drive/root:/${NOTIZBUCH}/notizen/${encodeURIComponent(it.name)}:/content`, { roh: true });
+        const d = await r.json(), n = d?.note;
+        if (n?.art === 'aufmass' && n.aufmass?.raeume?.length) aus.push({ id: n.id, titel: n.title || 'Aufmaß', ort: pfad(n.folderId), geaendert: n.updatedAt || it.lastModifiedDateTime, aufmass: n.aufmass });
+      } catch (e) { console.warn('Notizbuch', it.name, e); }
+    }));
+  }
+  return aus.sort((a, b) => String(b.geaendert).localeCompare(String(a.geaendert)));
+}
+// Kalkulation (ohne PDF) im eigenen OneDrive neben den Angeboten: "MW Fliesen-Angebote/Kalkulationen/<name>.json"
+const KALK = ANGEBOTE + '/Kalkulationen';
+export async function kalkSpeichern(name, text) {
+  const p = `/me/drive/root:/${KALK.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(name)}:/content`;
+  await graph(p, { methode: 'PUT', body: text, kopf: { 'Content-Type': 'application/json' } });
+}
+export async function kalkListe() {
+  const r = await graph(`/me/drive/root:/${KALK.split('/').map(encodeURIComponent).join('/')}:/children?$select=name,lastModifiedDateTime&$top=999`, { ok404: true });
+  return (r?.value || []).filter(i => i.name.endsWith('.json')).sort((a, b) => String(b.lastModifiedDateTime).localeCompare(a.lastModifiedDateTime));
+}
+export async function kalkLaden(name) {
+  const r = await graph(`/me/drive/root:/${KALK.split('/').map(encodeURIComponent).join('/')}/${encodeURIComponent(name)}:/content`, { roh: true });
+  return r.json();
+}

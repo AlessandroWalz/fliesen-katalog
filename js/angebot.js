@@ -151,7 +151,7 @@ export function seiten(daten, bilder) {
   text('Referenz/BV  :  ' + (k.betreff || ''), LINKS, 264);  // steht in der Vorlage immer da
   text(k.ueberschrift || 'Angebot über Feinsteinzeug-Fliesen', LINKS, 345, { fett: true, size: 11 });
   y = 380;  // Anschreiben: Zeilenabstand 11,4 pt wie die Vorlage
-  for (const absatz of anschreiben(k)) {
+  for (const absatz of daten.anschreiben || anschreiben(k)) {  // eigenes Anschreiben z. B. vom Verlegerechner
     if (!absatz) { y += 11.4; continue; }
     for (const z of umbrechen(absatz, RECHTS - LINKS)) { text(z, LINKS, y); y += 11.4; }
   }
@@ -174,6 +174,13 @@ export function seiten(daten, bilder) {
   const platz = h => { if (y + h > H - UNTEN) kopfFolge(); };
   kopfFolge();
   for (const z of a.zeilen) {
+    if (z.art === 'kopf' && z.stil === 'n') {  // Hinweistext unter einer Überschrift (z. B. Raumbeschreibung), in der Textspalte
+      const zz = umbrechen(z.text, 400 - sp.text); platz(zz.length * 11 + 40);
+      zz.forEach((t, j) => text(t, sp.text, y + j * 11)); y += zz.length * 11 + 13; continue;
+    }
+    if (z.art === 'tsum') {  // Summe eines Titels (Verlegerechner)
+      platz(40); linie(487, y - 9, sp.summe); text(z.text, sp.preis, y, { rechts: true, fett: true }); text(eur(z.summe), sp.summe, y, { rechts: true, fett: true }); y += 32; continue;
+    }
     if (z.art === 'kopf') {
       platz(z.stil === 'b' ? 100 : 120); text(z.text, LINKS, y, { fett: z.stil === 'b' });
       if (z.stil === 'u') linie(LINKS, y + 1.5, LINKS + breite(z.text), 0.5);
@@ -191,6 +198,12 @@ export function seiten(daten, bilder) {
   }
 
   // ---------- Summe (wie Vorlage: Beschriftung bei 355, Linien nur über der Wertspalte, Endsumme doppelt unterstrichen) ----------
+  if (a.titel?.length > 1) {  // Zusammenstellung der Titel (Verlegerechner)
+    platz(a.titel.length * 13 + 100); y += 6;
+    text('Zusammenstellung', LINKS, y, { fett: true }); y += 16;
+    for (const [l, w] of a.titel) { text(l, LINKS, y); text(eur(w), sp.summe, y, { rechts: true }); y += 13; }
+    y += 14;
+  }
   platz(70);
   const sx = INFO_X - 9, wx = 487;
   y += 4;
@@ -203,7 +216,7 @@ export function seiten(daten, bilder) {
   y += 108;
 
   // ---------- Bedingungen und Unterschrift ----------
-  const block = [['Zahlungsbedingungen:', true], ['', false], ...ZAHLUNG.map(t => [t, false]), ['', false], ...hinweis(a.mengeKunde).map(t => [t, false]), ['', false], ...gueltig(daten.datum).map(t => [t, false]),
+  const block = a.block || [['Zahlungsbedingungen:', true], ['', false], ...ZAHLUNG.map(t => [t, false]), ['', false], ...hinweis(a.mengeKunde).map(t => [t, false]), ['', false], ...gueltig(daten.datum).map(t => [t, false]),
     ...(a.abholung ? [['', false], [abholText(a.kg), false]] : []), ['', false], [UNTERSCHRIFT, true], ['', false], ['Auftrag erteilt:', true]];
   const bz = block.flatMap(([t, f]) => t ? umbrechen(t, RECHTS - LINKS, 10, f).map(x => [x, f]) : [['', false]]);
   if (y + bz.length * 12 + 34 > H - FUSS_H - 8) { kopfFolge(); y += 10; }

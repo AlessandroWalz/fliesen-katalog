@@ -38,6 +38,16 @@ Aufbau wie das Notizbuch: läuft im Browser, offline nutzbar, Microsoft-Anmeldun
 - Hell, dunkel, automatisch: Einstellungen › Darstellung. Gespeichert im Browser (`theme`), gesetzt als
   `data-theme="hell"/"dunkel"` am html-Element vor dem ersten Zeichnen; „Automatisch“ folgt dem Gerät.
 
+## Verlegerechner „Verlegung“ (ab Version 1.12.0)
+
+Eigener Punkt in der Leiste links. Ablauf: **Aufmaß → Fliesen & Arbeiten → Kalkulation → Kunde → Angebot** (PDF im Layout der WaWi-Angebote, mit Titeln Material / Arbeitsleistungen / Sonstiges, Titelsummen, Zusammenstellung, Eventualpositionen).
+
+- **Aufmaß** im gleichen Format wie der Aufmaß-Rechner im Notizbuch (Formel-Zeilen wie „(2,40+1,80)x2x1,20 - 0,80x1,20 Tür“, Markierungen Dusche/Wanne/Ablage). Übernahme: direkt aus dem Notizbuch-OneDrive (nur lesen, `Notizbuch/notizen/*.json` mit `art: 'aufmass'`), per „Text kopieren“ aus dem Notizbuch, aus einem SketchUp-Bericht (CSV mit Tag/Name und Fläche) oder per Schnellmaß (Länge, Breite, Fliesenhöhe, Dusche, Tür).
+- **Material** automatisch aus Verbrauchswerten (Schomburg-Verlegewerkstoffe, Blizz-Z-Zubehör, Fliesen aus dem Katalog auf volle Kartons), **Verlegepreise** nach Formatklasse und Raumart, Zusatz-/Nebenarbeiten per Haken, eigene Positionen, Lohnanteil nach § 35a.
+- **Preise** (VK/EK) stehen nur in OneDrive `MW Fliesen-Katalog/App/verlegung.json` (Format: `{ preise: { schluessel: { vk, ek, ph, q } }, verbrauch: {} }`), änderbar im Fenster „Preise“. `ph: true` = Platzhalter, wird in der Kalkulation markiert. Schlüssel siehe `LV` in `js/verlegung-rechnen.js`.
+- Im Browser bleibt nur das Projekt ohne Kundendaten. Kalkulationen mit Kunde werden im eigenen OneDrive unter `MW Fliesen-Angebote/Kalkulationen/` gespeichert.
+- Test: `node test/verlegung-test.mjs` (Rechenkern + Ablauf am PC und Handy).
+
 ## Wo liegen die Daten?
 Preise kommen **nie** ins Repo (das Repo ist öffentlich, damit GitHub Pages kostenlos läuft).
 - OneDrive „MW Fliesen-Katalog/App“: `katalog.json` (alle Fliesen), `kopf.jpg` und `fuss.jpg` (Briefpapier).
