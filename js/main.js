@@ -892,6 +892,8 @@ async function start() {
 }
 
 // ---------- Ereignisse ----------
+// Filter am Handy: Tippen neben die Filterspalte schließt sie (Wunsch 20.12.), ohne dahinter etwas zu öffnen
+document.addEventListener('click', e => { if (document.body.classList.contains('fo') && !e.target.closest('.side,#auf-f')) { document.body.classList.remove('fo'); e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('click', async e => {
   const kh = e.target.closest('.kachel');
   if (kh || e.target.closest('.chip,#z-start,#z-serien,#alle,#reset')) verleihAnsicht = false;
