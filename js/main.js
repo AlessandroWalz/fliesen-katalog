@@ -522,6 +522,7 @@ function korbZeigen() {
   } else {
     inhalt = `<div class="papier">${vorschau(r)}</div><div class="d-fuss"><button class="knopf an" id="pdf">PDF erstellen</button><button class="knopf" data-step="1">Zurück</button></div><p class="netto" id="pdfmsg" style="margin:8px 0 0"></p>`;
   }
+  $('fdlg').classList.toggle('s3', opt.schritt === 2);  // Vorschau: X fest oben (iPhone)
   $('fdlg').innerHTML = `<div class="d-wrap">${zu('fzu')}<div class="d-body">${kopf}${inhalt}</div></div>`;
   if (s === 2) { blattSkalieren(); bilderLaden($('fdlg')); zusatz.nachDetail('#fdlg'); }
   $('fdlg').scrollTop = pos[0]; $('fdlg').querySelector('.d-body').scrollTop = pos[1];  // nicht nach oben springen
@@ -915,7 +916,7 @@ document.addEventListener('click', async e => {
   else if (id === 'zu-f') document.body.classList.remove('fo');
   else if (id === 'ek-t') ekUmschalten();
   else if (id === 'sp-auf' || id === 'sp-auf3') spracheOeffnen();
-  else if (id === 'fr-auf') { if (!K) return; opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
+  else if (id === 'fr-auf') { if (!K || Date.now() - fdlgZu < 600) return; opt.schritt = 0; $('fdlg').showModal(); korbZeigen(); }
   else if (id === 'status') { (await od.konto()) ? abgleich(true) : einstellungen(); }
   else if (id === 'l-an' || id === 'e-an') od.anmelden();
   else if (id === 'l-einst') einstellungen();
@@ -1082,3 +1083,7 @@ function ekUmschalten() {
   document.querySelectorAll('#ek-t,.ek-t2').forEach(b => { b.textContent = o ? 'EK ausgeblendet' : 'EK sichtbar'; b.classList.toggle('an', o); });
 }
 $('fdlg').addEventListener('click', e => { if (e.target.closest('.ek-t2')) ekUmschalten(); });
+// iPhone: das X liegt über „+ Angebot“. Safari reicht den Tipp nach dem Schließen manchmal dorthin weiter und öffnet das Fenster sofort wieder.
+// Deshalb kurz nach dem Schließen nicht wieder öffnen (Fehler 20.12.: „ich komm nicht mehr raus“).
+let fdlgZu = 0;
+$('fdlg').addEventListener('close', () => { fdlgZu = Date.now(); });
