@@ -1,10 +1,10 @@
 // Service Worker: hält die App offline verfügbar. Bei jeder neuen Version VERSION erhöhen
 // (gleiche Nummer wie in js/main.js), sonst bekommen installierte Geräte die Änderung nicht.
-const VERSION = '1.11.0';
+const VERSION = '1.12.0';
 const CACHE = 'fliesen-' + VERSION;
 const DATEIEN = [
   './', 'index.html', 'app.css', 'manifest.webmanifest',
-  'js/main.js', 'js/db.js', 'js/onedrive.js', 'js/fracht.js', 'js/angebot.js', 'js/etikett.js', 'js/bildpaket.js', 'js/verleih.js', 'js/sprache.js', 'js/sprachfenster.js', 'vendor/jspdf.umd.min.js', 'vendor/qrcode.mjs',
+  'js/main.js', 'js/db.js', 'js/onedrive.js', 'js/fracht.js', 'js/angebot.js', 'js/etikett.js', 'js/bildpaket.js', 'js/verleih.js', 'js/sprache.js', 'js/sprachfenster.js', 'js/verlegung.js', 'js/verlegung-rechnen.js', 'vendor/jspdf.umd.min.js', 'vendor/qrcode.mjs',
   'icons/favicon-64.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/logo-walz.svg', 'icons/logo-walz-weiss.svg', 'icons/hersteller/ariostea.png', 'icons/hersteller/gazzini.png', 'icons/hersteller/keope.png', 'icons/hersteller/mirage.png',
   'static/fonts/IBMPlexSans-400.woff2', 'static/fonts/IBMPlexSans-500.woff2', 'static/fonts/IBMPlexSans-600.woff2', 'static/fonts/IBMPlexSans-700.woff2',
 ];

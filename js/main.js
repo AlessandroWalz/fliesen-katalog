@@ -7,8 +7,9 @@ import * as angebot from './angebot.js';
 import * as etikett from './etikett.js';
 import * as vl from './verleih.js';
 import * as sprache from './sprachfenster.js';
+import * as verlegung from './verlegung.js';
 
-export const VERSION = '1.11.0';
+export const VERSION = '1.12.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -839,10 +840,19 @@ document.addEventListener('click', async e => {
   else if (id === 'nav-kat' || id === 'nav-aus') { $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close(); alleZeigen = false; verleihAnsicht = false; nurMuster = id === 'nav-aus'; document.body.classList.toggle('aus', nurMuster); sel.s.clear(); sel.h.clear(); zeigen(); scrollTo(0, 0); navAktiv(id); }
   else if (id === 'nav-nr') { document.body.classList.add('fo'); $('nr').focus(); }
   else if (id === 'nav-ang') { $('fr-auf').click(); }
+  else if (id === 'nav-verl') verlegungOeffnen();
   else if (id === 'nav-einst') einstellungen();
   const th = e.target.closest('[data-theme-w]');
   if (th) { const v = th.dataset.themeW; v === 'auto' ? localStorage.removeItem('theme') : localStorage.setItem('theme', v); v === 'auto' ? document.documentElement.removeAttribute('data-theme') : document.documentElement.setAttribute('data-theme', v); document.querySelectorAll('[data-theme-w]').forEach(b => b.classList.toggle('an', b === th)); }
 });
+// Verlegerechner (eigenes Fenster, js/verlegung.js)
+function verlegungOeffnen() {
+  $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close();
+  verlegung.binden();
+  verlegung.oeffnen({ fliesen: () => T, bilder: () => bilder, od, db, toast, esc, eur, ekUmschalten });
+  navAktiv('nav-verl');
+}
+$('vdlg').addEventListener('close', () => navAktiv(nurMuster ? 'nav-aus' : 'nav-kat'));
 function navAktiv(id) { document.querySelectorAll('.ln').forEach(b => b.classList.toggle('an', b.id === id)); }
 document.addEventListener('toggle', e => { const d = e.target; if (d.matches?.('details.f')) { d.open ? offen.add(d.dataset.k) : offen.delete(d.dataset.k); } if (d.closest?.('#side')) klappText(); }, true);
 // „Alle zuklappen“ nur zeigen, wenn eine Filtergruppe offen ist
