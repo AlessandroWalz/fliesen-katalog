@@ -48,6 +48,22 @@ Eigener Punkt in der Leiste links. Ablauf: **Aufmaß → Fliesen & Arbeiten → 
 - Im Browser bleibt nur das Projekt ohne Kundendaten. Kalkulationen mit Kunde werden im eigenen OneDrive unter `MW Fliesen-Angebote/Kalkulationen/` gespeichert.
 - Test: `node test/verlegung-test.mjs` (Rechenkern + Ablauf am PC und Handy).
 
+## Beratung, Büro und Lager (ab Version 1.13.0)
+
+- **Merkliste** je Beratung (☆ im Detail, mehrere Listen, nur auf dem Gerät, ohne Kundendaten), **Vergleich** von 2–3 Fliesen (⇄) mit Bild, Formaten, Stärken, Oberflächen, VK/EK.
+- **Ähnliche Fliesen** anderer Serien und günstigere Alternativen im Detail. Grundlage: Bildmerkmale `mk` (16 Zahlen) im Katalog, erzeugt mit
+  `python3 -I werkzeuge/bildmerkmale.py <katalog.json> <bilder/klein> <aus.json>` (setzt auch `optik`/`farbe`, wo sie fehlten, mit `optik_geschaetzt`/`farbe_geschaetzt`).
+  **Fotosuche** (Kamera-Knopf neben der Suche): Kundenfoto wird nur im Browser ausgewertet, nichts wird hochgeladen. Optik ist Hauptfilter.
+- **Beispielräume** (Bad, Wohnen, Küche, Terrasse) mit echtem Format, Verlegemuster (Kreuzfuge, Halb-, Drittelverband, Fischgrät) und Fugenfarbe/-breite.
+- **Projektfotos** eigener Projekte bei der Fliese, optional als Bilderseite im Angebot. Liegen in `App/referenzen.json` + `App/referenzen/*.jpg`.
+- **Zubehör mit Mengen** im Warenkorb (Sockel/Stufen der Serie, Grundierung, Kleber, Fuge; Preise aus `App/verlegung.json`), **Muster anfordern** (fertige Mail ans Werk), **Vorlagen** (Warenkorb als Vorlage speichern).
+- **Lager/Restposten** (`App/lager.json`): Restmenge, Lagerplatz, Sonderpreis; „In den Warenkorb“.
+- **Büro**: Angebotsliste mit Status (offen/angenommen/abgelehnt) und Erinnerung zum Nachfassen, Angebot kopieren/ändern, Auswertung (Umsatz/Marge je Hersteller, Top 10, Ausstellungs-Tipps), Bestell-PDF je Hersteller per Mail an den Innendienst.
+- **Angebot annehmen**: QR-Code + Link im PDF öffnen eine fertige E-Mail an den Berater. Kunden bekommen **keinen** Zugang zur App, keine Kundendaten online.
+
+Rechte (keine neuen Berechtigungen): `lager.json` und Projektfotos kann nur der Besitzer des App-Ordners ändern, alle anderen lesen nur.
+Angebotsdaten (`MW Fliesen-Angebote/Daten/<nr>.json`) und Vorlagen (`MW Fliesen-Angebote/Vorlagen/`) liegen im eigenen OneDrive jedes Beraters.
+
 ## Wo liegen die Daten?
 Preise kommen **nie** ins Repo (das Repo ist öffentlich, damit GitHub Pages kostenlos läuft).
 - OneDrive „MW Fliesen-Katalog/App“: `katalog.json` (alle Fliesen), `kopf.jpg` und `fuss.jpg` (Briefpapier).
@@ -61,7 +77,9 @@ Preise kommen **nie** ins Repo (das Repo ist öffentlich, damit GitHub Pages kos
 2. Dateien in einen Arbeitsordner kopieren (Aufbau siehe Kopf von `werkzeuge/import_katalog.py`).
    Die vertraulichen Konditionen (EK-Rabatte, Nettopreise, Frachttarife) liegen als `konditionen.json` im Arbeitsordner, nie im Repo.
 3. PDFs vorbereiten: `python3 werkzeuge/pdf_keope.py …` (vorher `pdftotext -layout`), `python3 werkzeuge/pdf_mirage.py …`.
-4. `python3 werkzeuge/import_katalog.py <arbeitsordner> katalog.json` und die Datei nach OneDrive „MW Fliesen-Katalog/App“ hochladen.
+4. `python3 werkzeuge/import_katalog.py <arbeitsordner> katalog.json`, danach `python3 -I werkzeuge/bildmerkmale.py katalog.json <bilder/klein> katalog.json`.
+5. Änderungsliste prüfen: `python3 -I werkzeuge/preisvergleich.py <alter katalog.json> katalog.json <ausgabe>` (CSV + HTML, Änderungen über 15 % und entfallene Artikel rot).
+6. Erst nach Prüfung nach OneDrive „MW Fliesen-Katalog/App“ hochladen.
 
 EK-Regeln (Konditionen 2026) stehen in den Skripten: Ariostea `ariostea_ek()`, Gazzini Nettoliste DE-AT (sonst LP -50-10-3 %),
 Keope Contract-Nettopreise (sonst LP -50-10 %, Annahme), Mirage LP -50-10-10 %. Palettenpreise stehen zusätzlich als „Pal.“.
@@ -75,3 +93,4 @@ Eigene App-Registrierung (das Notizbuch bleibt unverändert):
 
 ## Tests
 `node test/smoke.mjs` (Playwright + Chrome): Suche, Filter, Nummern, 2 cm, Warenkorb, Fracht, Angebots-PDF. Nur erfundene Testdaten.
+`KATALOG=<katalog.json> BILDER=<bilder/klein> node test/zusatz-test.mjs`: Zusätze 1.13 (Ähnliche, Merkliste, Vergleich, Beispielraum, Fotosuche, Zubehör, Büro).
