@@ -23,8 +23,9 @@ const formatAus = f => { const z = String(f || '').replace(/,/g, '.').match(/(\d
 
 export async function oeffnen(t) {
   const fms = t.fm.map((x, i) => [x, i]).filter(([x]) => !x.e && formatAus(x.f)[0] > 0);
-  const gross = fms.slice().sort((a, b) => formatAus(b[0].f)[0] * formatAus(b[0].f)[1] - formatAus(a[0].f)[0] * formatAus(a[0].f)[1]);
-  st = { t, fms: [...new Map(fms.map(([x, i]) => [x.f, i])).entries()], fi: (gross.find(([x]) => formatAus(x.f)[0] * formatAus(x.f)[1] <= 7200) || gross[0] || [null, 0])[1],
+  const eind = [...new Map(fms.slice().reverse().map(([x, i]) => [x.f, [x, i]])).values()].reverse();  // je Format die erste Ausführung
+  const gross = eind.slice().sort((a, b) => formatAus(b[0].f)[0] * formatAus(b[0].f)[1] - formatAus(a[0].f)[0] * formatAus(a[0].f)[1]);
+  st = { t, fms: eind.map(([x, i]) => [x.f, i]), fi: (gross.find(([x]) => formatAus(x.f)[0] * formatAus(x.f)[1] <= 7200) || gross[0] || [null, 0])[1],
     raum: t.art === 'Terrasse' || t.fm.every(x => x.e || x.st >= 18) ? 'terrasse' : 'bad', muster: 'halb', fuge: '#c9c7c1', fb: 3, bild: null };
   const f = formatAus(t.fm[st.fi]?.f); if (Math.max(...f) / Math.min(...f) < 1.5) st.muster = 'raster';
   xOeffnen(gerust(), 'raum');
@@ -133,6 +134,7 @@ function zeichnen() {
     const u0 = (X0 - cx) * d / f + b2, u1 = (X1 - cx) * d / f + b2, v = D - d;
     g.drawImage(boden, u0 * S, Math.max(0, v * S), Math.max(1, (u1 - u0) * S), Math.max(1, S * d * d / (f * hc) ), X0, Y, X1 - X0, 1);
   }
+  if (!R.aussen) { g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, yb, W, H - yb); }  // Boden etwas dunkler als die Wände
   if (!R.aussen) {
     // Wände: Textur je Wand (Fliese oder Farbe)
     const wandTex = (laenge, art) => {
@@ -147,7 +149,7 @@ function zeichnen() {
     const yo = cy - f * (R.h - hc) / D;
     g.drawImage(hinten, xl, yo, xr - xl, yb - yo);
     // Licht: Seitenwände etwas dunkler, Ecken weich
-    g.fillStyle = 'rgba(0,0,0,.07)'; g.fillRect(0, 0, xl, H); g.fillRect(xr, 0, W - xr, H);
+    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, 0, xl, H); g.fillRect(xr, 0, W - xr, H);
     moebel(g, R, { cx, cy, f, D, xl, xr, yo, yb, hc });
   } else terrasse(g, { cx, cy, f, D, b2, hc, W, H });
   // Tiefe: hinten etwas dunstiger, vorn Vignette
