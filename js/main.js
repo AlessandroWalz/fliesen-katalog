@@ -14,7 +14,7 @@ import * as buero from './buero.js';
 import * as raum from './raum.js';
 import * as zubehoer from './zubehoer.js';
 
-export const VERSION = '1.14.1';
+export const VERSION = '1.15.0';
 const MWST = 1.19;
 const SEITE = 120; // so viele Karten auf einmal zeichnen
 
@@ -39,7 +39,13 @@ const sel = {};
 // Filter-Format: fast gleiche Maße zusammenfassen (119,7 → 120), die Tabelle zeigt weiter das genaue Maß
 const nennFormat = f => String(f).replace(/\d+(,\d+)?/g, z => { const n = parseFloat(z.replace(',', '.')); const r = Math.round(n); return n >= 100 && Math.abs(n - r) <= 0.3 ? String(r) : z; });
 const FAC = [['art', 'Art'], ['h', 'Hersteller'], ['s', 'Serie'], ['farbe', 'Farbe'], ['f', 'Format'], ['st', 'Stärke'],
-  ['optik', 'Optik'], ['ob', 'Oberfläche'], ['r', 'Rutschhemmung']];
+  ['optik', 'Optik'], ['ob', 'Oberfläche'], ['r', 'Rutschhemmung'], ['bf', 'Barfußbereich (nass)']];
+// Rutschhemmung: im Katalog steht der volle Herstellerwert („R10 A+B“). Gefiltert wird nach R-Klasse (DIN 51130, Schuhbereich)
+// und getrennt nach Barfußklasse A/B/C (DIN 51097); „A+B“ zählt für A und B.
+const R_OHNE = 'ohne Angabe';
+const rKlasse = x => { const m = String(x.r || '').match(/R\s?(\d+)/); return m ? 'R' + m[1] : R_OHNE; };
+const BF = { A: 'A · Umkleide, Barfußgang', B: 'B · Dusche, Beckenumgang', C: 'C · Becken, Treppe ins Wasser' };
+const barfuss = x => { const m = String(x.r || '').replace(/^R\s?\d+/, '').match(/[ABC]/g); return m ? [...new Set(m)].map(b => BF[b]) : [R_OHNE]; };
 FAC.forEach(([k]) => sel[k] = new Set());
 const offen = new Set();   // Filtergruppen beim Öffnen zugeklappt
 let anzahl = SEITE, nrArt = 'Fliese';
@@ -82,13 +88,14 @@ function werte(t, k) {
   if (k === 'f') return t.fm.filter(x => !x.e).map(x => nennFormat(x.f));
   if (k === 'st') return t.fm.filter(x => !x.e).map(x => mm(x.st));
   if (k === 'ob') return t.fm.map(x => x.ob || 'ohne');
-  if (k === 'r') return t.fm.map(x => x.r || 'ohne Angabe');
+  if (k === 'r') return t.fm.filter(x => !x.e).map(rKlasse);
+  if (k === 'bf') return t.fm.filter(x => !x.e).flatMap(barfuss);
   if (k === 'art') return t.fm.map(artFm);
   return [t[k] || 'ohne'];
 }
 const artFm = x => x.e ? 'Zubehör (Sockel, Stufen, Mosaik)' : x.st >= 18 ? 'Terrassenplatte' : 'Fliese';
 const fmOk = x => (!sel.art.size || sel.art.has(artFm(x))) && (!sel.f.size || !x.e && sel.f.has(nennFormat(x.f))) && (!sel.st.size || !x.e && sel.st.has(mm(x.st))) && (!sel.ob.size || sel.ob.has(x.ob || 'ohne'))
-  && (!sel.r.size || sel.r.has(x.r || 'ohne Angabe')) && preisOk(x);
+  && (!sel.r.size || !x.e && sel.r.has(rKlasse(x))) && (!sel.bf.size || !x.e && barfuss(x).some(b => sel.bf.has(b))) && preisOk(x);
 function preisOk(x) {
   const lo = parseFloat(($('pmin').value || '').replace(',', '.')), hi = parseFloat(($('pmax').value || '').replace(',', '.'));
   if (x.e) return isNaN(lo) && isNaN(hi); // Preisfilter gilt für m²-Preise
@@ -189,7 +196,8 @@ function facets() {
     for (const t of T) if (passt(t, k)) new Set(werte(t, k)).forEach(v => cnt[v] = (cnt[v] || 0) + 1);
     const alle = [...new Set(T.flatMap(t => werte(t, k)))];
     const num = k === 'f' || k === 'st';
-    alle.sort((a, b) => num ? (parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')) || a.localeCompare(b)) : a.localeCompare(b, 'de'));
+    const rang = v => v === R_OHNE ? 999 : k === 'r' ? parseInt(v.slice(1)) : 0;
+    alle.sort((a, b) => k === 'r' || k === 'bf' ? rang(a) - rang(b) || a.localeCompare(b) : num ? (parseFloat(a.replace(',', '.')) - parseFloat(b.replace(',', '.')) || a.localeCompare(b)) : a.localeCompare(b, 'de'));
     const zeigen = alle.filter(v => cnt[v] || sel[k].has(v));
     const viele = zeigen.length > 40 && !sel[k].size;
     return `<details class="f" data-k="${k}" ${offen.has(k) ? 'open' : ''}><summary><svg class="i pf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m9 6 6 6-6 6"/></svg>${l}<span class="n${sel[k].size ? ' gew' : ''}">${sel[k].size ? esc([...sel[k]].join(', ')) : ''}</span></summary><div class="opts">${(viele ? zeigen.filter(v => cnt[v] >= 1).slice(0, 60) : zeigen).map(v => `<button class="chip ${sel[k].has(v) ? 'an' : ''}" data-k="${k}" data-v="${esc(v)}">${k === 'farbe' ? `<span class="sw" style="background:${COL[v] || '#888'}"></span>` : ''}${esc(v)} <span class="z">${cnt[v] || 0}</span></button>`).join('')}${viele ? '<span class="z" style="padding:8px">… Suche nutzen, um weiter einzugrenzen</span>' : ''}</div></details>`;
