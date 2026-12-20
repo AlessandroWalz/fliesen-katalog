@@ -927,7 +927,6 @@ document.addEventListener('click', async e => {
   else if (id === 'e-save') { od.setzeKonfig({ clientId: $('e-cid').value, mandant: $('e-man').value, ordnerLink: $('e-link').value }); toast('Gespeichert'); einstellungen(); if (!K) leerseite(); }
   else if (id === 'ezu') $('edlg').close();
   else if (id === 'nav-kat' || id === 'nav-aus') { $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close(); alleZeigen = false; verleihAnsicht = false; nurMuster = id === 'nav-aus'; document.body.classList.toggle('aus', nurMuster); sel.s.clear(); sel.h.clear(); zeigen(); scrollTo(0, 0); navAktiv(id); }
-  else if (id === 'nav-nr') { document.body.classList.add('fo'); $('nr').focus(); }
   else if (id === 'nav-ang') { $('fr-auf').click(); }
   else if (id === 'nav-verl') verlegungOeffnen();
   else if (id === 'nav-buero') { $('dlg').open && $('dlg').close(); $('fdlg').open && $('fdlg').close(); navAktiv('nav-buero'); buero.oeffnen(); }
